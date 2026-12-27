@@ -1,0 +1,21 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
+
+Deno.serve(async (req) => {
+  if (req.headers.get("x-clave") !== Deno.env.get("CLAVE_CRON")) return new Response("no", { status: 401 });
+  webpush.setVapidDetails("mailto:aviso@example.com", "BNGklEdnAjSdPDvJKYWMqDCacyFjUPdZ6maEwwPCrjEVsE5QRHlkalh2jVIKM-t1hXl3rk4mjUqGfp-EZYidfrk", Deno.env.get("VAPID_PRIVADA")!);
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+  const limite = new Date(Date.now() + 7 * 86400000).toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
+  const lotes = await db.from("lotes").select("fecha_vencimiento,productos(nombre)").eq("estado", "activo").lte("fecha_vencimiento", limite).order("fecha_vencimiento");
+  if (lotes.error) return new Response(lotes.error.message, { status: 500 });
+  if (!lotes.data.length) return new Response("nada por vencer");
+
+  const texto = lotes.data.slice(0, 5).map((l: any) => `${l.productos?.nombre}: ${l.fecha_vencimiento.split("-").reverse().join("/")}`).join("\n");
+  const aviso = JSON.stringify({ titulo: `${lotes.data.length} lote(s) por vencer`, texto });
+
+  const subs = await db.from("push_subs").select("datos");
+  if (subs.error) return new Response(subs.error.message, { status: 500 });
+  const r = await Promise.allSettled(subs.data.map((s) => webpush.sendNotification(s.datos, aviso)));
+  return new Response(`enviados: ${r.filter((x) => x.status === "fulfilled").length} de ${r.length}`);
+});
