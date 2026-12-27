@@ -409,13 +409,26 @@ button{background:#183561}
       if (nums.includes(t)) t = String(nums.indexOf(t) + 1);
       return "Pasillo " + (/^\d+$/.test(t) ? Number(t) : t.toUpperCase());
     }
-    function porPasillo(caja, items, pasillo, tarjeta) {
+    function porPasillo(caja, items, pasillo, tarjeta, proximo) {
       const abiertos = new Set([...caja.querySelectorAll("details[open]")].map(d => d.dataset.p));
       const grupos = {};
       items.forEach(i => (grupos[nombrePasillo(pasillo(i))] ||= []).push(i));
-      caja.innerHTML = Object.keys(grupos).sort((a, b) => a.localeCompare(b, "es", { numeric: true })).map(p =>
-        `<details data-p="${limpiar(p)}"${abiertos.has(p) ? " open" : ""}><summary style="cursor:pointer;padding:14px;margin-top:10px;border:1px solid var(--linea);border-radius:12px;font-weight:700;color:var(--oro)">${limpiar(p)} (${grupos[p].length})</summary>${grupos[p].map(tarjeta).join("")}</details>`).join("");
+      // con vencimiento: primero el pasillo más urgente; si no, por número de pasillo
+      const primero = {};
+      if (proximo) Object.keys(grupos).forEach(p => {
+        primero[p] = grupos[p].map(proximo).filter(Boolean).sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
+      });
+      const clave = p => primero[p]?.fecha || "9999";
+      caja.innerHTML = Object.keys(grupos).sort((a, b) => clave(a).localeCompare(clave(b)) || a.localeCompare(b, "es", { numeric: true })).map(p => {
+        const x = primero[p];
+        const aviso = x ? `<div style="color:var(--tinta);font-weight:500;font-size:.85rem;margin-top:4px">${limpiar(x.nombre)} · vence ${limpiar(x.fecha.split("-").reverse().join("/"))}</div>` : "";
+        return `<details data-p="${limpiar(p)}"${abiertos.has(p) ? " open" : ""}><summary style="cursor:pointer;padding:14px;margin-top:10px;border:1px solid var(--linea);border-radius:12px;font-weight:700;color:var(--oro)">${limpiar(p)}${aviso}</summary>${grupos[p].map(tarjeta).join("")}</details>`;
+      }).join("");
     }
+    const proximoDeAviso = m => {
+      const v = (m.producto || "").match(/Vence (\d{2})\/(\d{2})\/(\d{4})/);
+      return v ? { fecha: `${v[3]}-${v[2]}-${v[1]}`, nombre: m.producto.split(" · ")[0] } : null;
+    };
     const pasilloDeAviso = m => {
       const partes = (m.producto || "").split(" · ");
       const i = partes.findIndex(x => x.startsWith("Código "));
@@ -469,7 +482,7 @@ button{background:#183561}
             <button type="button" class="warn" data-id="${limpiar(String(item.id))}">Marcar retirado</button>
             <span></span><button type="button" class="warn" data-compartir="${limpiar(String(item.id))}">Compartir en General</button>
           </div>
-        `);
+        `, item => ({ fecha: item.fecha_vencimiento, nombre: item.productos?.nombre || item.codigo_barras }));
         buscar();
       } catch (e) {
         listaEl.textContent = "Error al cargar: " + e.message;
@@ -661,7 +674,7 @@ button{background:#183561}
             ${m.retirado_por ? `<div style="color:var(--verde);margin-top:6px">✅ Retirado por <b>${limpiar(m.retirado_por)}</b> · ${limpiar(fechaCorta(m.retirado_en))}</div>`
               : `${m.producto ? `<button type="button" class="warn" data-retirar="${limpiar(String(m.id))}">Marcar retirado</button> ` : ""}
                  ${m.user_id === yo ? `<button type="button" class="warn" data-borrar="${limpiar(String(m.id))}">Borrar</button>` : ""}`}
-          </div>`);
+          </div>`, proximoDeAviso);
         if (!data.length) $("muro").textContent = "No hay alertas activas.";
       } catch (e) {
         $("muro").textContent = "Error al cargar: " + e.message;
