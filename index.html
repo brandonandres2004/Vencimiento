@@ -49,11 +49,22 @@ video{width:100%;display:none;border-radius:18px;margin-top:10px}
 .tabs .active{background:var(--tinta);color:var(--bg)}
 #contador:not(:empty){margin-left:8px;padding:1px 8px;border-radius:99px;background:var(--rojo);color:#fff;font-size:.75rem}
 [hidden]{display:none!important}
+body.fuera>*:not(header):not(#login):not(script){display:none!important}
+body:not(.fuera) #login{display:none}
+#btnEntrar{margin-top:20px;border:0;padding:16px;color:#221a05;background:linear-gradient(135deg,#f6dfa4,#d3a84f)}
+#btnSalir{display:block;width:auto;margin:16px auto 0;padding:8px 18px;border-radius:99px;font-size:.8rem;background:transparent;color:var(--suave)}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Manrope:wght@400;700&display=swap" rel="stylesheet">
 </head>
-<body>
+<body class="fuera">
 <header><p>Primero en vencer, primero en salir</p><h1>Control de Vencimientos</h1></header>
+<form class="card" id="login">
+<h2>Iniciar sesión</h2>
+<label for="correo">Correo</label><input id="correo" type="email" autocomplete="username" required>
+<label for="clave">Contraseña</label><input id="clave" type="password" autocomplete="current-password" required>
+<button type="submit" id="btnEntrar">Entrar</button>
+<div class="msg" id="msgLogin"></div>
+</form>
 <section class="resumen">
 <div><b id="nVencidos">–</b>vencidos</div><div><b id="nSemana">–</b>en 7 días</div><div><b id="nTotal">–</b>lotes activos</div>
 </section>
@@ -80,6 +91,7 @@ video{width:100%;display:none;border-radius:18px;margin-top:10px}
 </div>
 <div id="lista">El JavaScript no se está ejecutando.</div>
 </main>
+<button type="button" id="btnSalir">Cerrar sesión</button>
 <nav class="tabs"><button type="button" class="active" data-vista="vistaRegistrar">Registrar</button><button type="button" data-vista="vistaAlertas">Alertas<span id="contador"></span></button></nav>
 
   <script>
@@ -99,8 +111,52 @@ video{width:100%;display:none;border-radius:18px;margin-top:10px}
       msgEl.textContent = text;
     }
 
+    // Sesión: se guarda en el celular y se renueva sola
+    let sesion = null;
+    let renovando = null;
+    try { sesion = JSON.parse(localStorage.getItem("sesion")); } catch (e) {}
+
+    function guardarSesion(s) {
+      sesion = s;
+      try {
+        if (s) localStorage.setItem("sesion", JSON.stringify(s));
+        else localStorage.removeItem("sesion");
+      } catch (e) {}
+      document.body.classList.toggle("fuera", !s);
+    }
+
+    async function auth(tipo, datos) {
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=${tipo}`, {
+        method: "POST",
+        headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify(datos)
+      });
+      const r = await res.json();
+      if (!res.ok) {
+        const error = new Error(r.error_description || r.msg || "no se pudo entrar");
+        error.status = res.status;
+        throw error;
+      }
+      guardarSesion({ access: r.access_token, refresh: r.refresh_token, vence: Date.now() + r.expires_in * 1000 });
+    }
+
+    async function token() {
+      if (sesion && Date.now() > sesion.vence - 60000) {
+        renovando = renovando || auth("refresh_token", { refresh_token: sesion.refresh })
+          .catch(e => {
+            if ([400, 401, 403].includes(e.status)) guardarSesion(null);
+            throw e;
+          })
+          .finally(() => renovando = null);
+        await renovando;
+      }
+      if (!sesion) throw new Error("Inicia sesión de nuevo.");
+      return sesion.access;
+    }
+
     // Todas las llamadas a Supabase: con límite de 10 s y errores legibles
     async function api(ruta, opciones = {}, prefer = "return=representation") {
+      const acceso = await token();
       const control = new AbortController();
       const limite = setTimeout(() => control.abort(), 10000);
       try {
@@ -109,7 +165,7 @@ video{width:100%;display:none;border-radius:18px;margin-top:10px}
           signal: control.signal,
           headers: {
             "apikey": SUPABASE_KEY,
-            "Authorization": `Bearer ${SUPABASE_KEY}`,
+            "Authorization": `Bearer ${acceso}`,
             "Content-Type": "application/json",
             "Prefer": prefer
           }
@@ -315,7 +371,26 @@ video{width:100%;display:none;border-radius:18px;margin-top:10px}
     }
     $("btnAvisos").addEventListener("click", activarAvisos);
 
-    cargarLotes();
+    $("login").addEventListener("submit", async ev => {
+      ev.preventDefault();
+      const aviso = $("msgLogin");
+      aviso.textContent = "Entrando...";
+      try {
+        await auth("password", { email: $("correo").value.trim(), password: $("clave").value });
+        aviso.textContent = "";
+        $("clave").value = "";
+        cargarLotes();
+      } catch (e) {
+        aviso.textContent = "No se pudo entrar: " + e.message;
+      }
+    });
+    $("btnSalir").addEventListener("click", () => {
+      guardarSesion(null);
+      location.reload();
+    });
+
+    guardarSesion(sesion);
+    if (sesion) cargarLotes();
   </script>
 </body>
 </html>
