@@ -213,17 +213,20 @@ button{background:#183561}
 </div>
 <p class="pista">Desliza un producto hacia la izquierda para retirarlo</p>
 <div id="lista">El JavaScript no se está ejecutando.</div>
-<h2>Mi control de retirados</h2>
-<p class="pista">Solo tú ves esta lista</p>
-<div id="historial"></div>
 </main>
 <main class="card" id="vistaGeneral" hidden>
 <h2>Visión general</h2>
+<div class="filters" style="grid-template-columns:1fr 1fr">
+<button type="button" id="tabActivas" class="active">Alertas activas</button><button type="button" id="tabRetirados">Retirados</button>
+</div>
+<div id="genActivas">
 <label for="producto">Producto a revisar</label><select id="producto"></select>
 <label for="texto">Mensaje (opcional)</label><input id="texto" maxlength="300" placeholder="Revisar hoy">
 <button type="button" id="btnPublicar" style="margin-top:12px">Publicar</button>
 <div class="msg" id="msgGeneral"></div>
 <div id="muro"></div>
+</div>
+<div id="genRetirados" hidden><div id="muroRetirados"></div></div>
 </main>
 <button type="button" id="btnAjustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
 <div id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="panelTitulo">
@@ -233,8 +236,17 @@ button{background:#183561}
 <label for="apodo">Apodo</label><input id="apodo" maxlength="20" autocomplete="off" placeholder="Ej: ElReponedor">
 <button type="button" id="btnNombre">Guardar</button>
 <div class="msg" id="msgApodo"></div>
+<button type="button" id="btnReporte">Reporte por pasillo</button>
 <button type="button" id="btnCerrar" class="atras">Cerrar</button>
 <button type="button" id="btnSalir">Cerrar sesión</button>
+</div>
+</div>
+<div id="reporte" hidden style="position:fixed;inset:0;z-index:9;overflow:auto;background:var(--bg);padding:24px 14px 40px">
+<div class="card">
+<h2>Reporte de retirados</h2>
+<p class="pista">Tus retiros, ordenados por pasillo</p>
+<div id="historial"></div>
+<button type="button" id="btnVolver" class="atras">Volver</button>
 </div>
 </div>
 <div id="toast" role="status"></div>
@@ -392,15 +404,16 @@ button{background:#183561}
     async function cargarHistorial() {
       const caja = $("historial");
       try {
-        const data = await api("lotes?estado=eq.retirado&select=*,productos(nombre)&order=retirado_en.desc.nullslast&limit=100");
-        caja.innerHTML = data.map(l => `<div class="lote" data-fijo><strong>${limpiar(l.productos?.nombre || l.codigo_barras)}</strong><br><small>${limpiar(l.pasillo)} · venció/vence ${limpiar(l.fecha_vencimiento.split("-").reverse().join("/"))}<br>Retirado${l.retirado_en ? " el " + new Date(l.retirado_en).toLocaleString("es-CL") : ""}${l.retirado_por ? " por " + limpiar(l.retirado_por) : ""}</small></div>`).join("") || '<p class="pista">Aún no has retirado productos.</p>';
+        const data = await api("lotes?estado=eq.retirado&select=*,productos(nombre)&order=retirado_en.desc.nullslast&limit=500");
+        const grupos = {};
+        data.forEach(l => (grupos[(l.pasillo || "").trim().toUpperCase() || "SIN PASILLO"] ||= []).push(l));
+        caja.innerHTML = Object.keys(grupos).sort((x, y) => x.localeCompare(y, "es", { numeric: true })).map(p => `<h3>${limpiar(p)} (${grupos[p].length})</h3>` + grupos[p].map(l => `<div class="lote"><strong>${limpiar(l.productos?.nombre || l.codigo_barras)}</strong><br><small>Vencimiento ${limpiar(l.fecha_vencimiento.split("-").reverse().join("/"))}<br>Retirado${l.retirado_en ? " el " + new Date(l.retirado_en).toLocaleString("es-CL") : ""}${l.retirado_por ? " por " + limpiar(l.retirado_por) : ""}</small></div>`).join("")).join("") || '<p class="pista">Aún no has retirado productos.</p>';
       } catch (e) {
         caja.textContent = "Error al cargar: " + e.message;
       }
     }
 
     async function cargarLotes() {
-      cargarHistorial();
       try {
         const data = await api("lotes?estado=eq.activo&select=*,productos(nombre,categoria)&order=fecha_vencimiento.asc");
         const hoy = new Date();
@@ -587,9 +600,40 @@ button{background:#183561}
       }
     }
 
+    async function cargarRetirados() {
+      const caja = $("muroRetirados");
+      try {
+        const data = await api("muro?select=*&retirado_por=not.is.null&order=retirado_en.desc&limit=300");
+        const grupos = {};
+        data.forEach(m => {
+          const partes = (m.producto || "").split(" · ");
+          const i = partes.findIndex(x => x.startsWith("Código "));
+          const sig = i >= 0 ? partes[i + 1] || "" : "";
+          const pasillo = sig && !sig.startsWith("Vence ") ? sig.trim().toUpperCase() : "SIN PASILLO";
+          (grupos[pasillo] ||= []).push(m);
+        });
+        caja.innerHTML = Object.keys(grupos).sort((a, b) => a.localeCompare(b, "es", { numeric: true })).map(p => `<h3>${limpiar(p)} (${grupos[p].length})</h3>` + grupos[p].map(m => `<div class="lote" style="display:block;--c:var(--verde)">
+            <strong>${limpiar(m.producto || m.texto)}</strong>
+            <div style="color:var(--verde);margin-top:6px">✅ Retirado por <b>${limpiar(m.retirado_por)}</b> · ${limpiar(fechaCorta(m.retirado_en))}</div>
+            <div class="info">Publicado por ${limpiar(m.autor)}</div>
+          </div>`).join("")).join("") || '<p class="pista">Aún no hay retirados compartidos.</p>';
+      } catch (e) {
+        caja.textContent = "Error al cargar: " + e.message;
+      }
+    }
+    const verGeneral = retirados => {
+      $("genActivas").hidden = retirados;
+      $("genRetirados").hidden = !retirados;
+      $("tabActivas").classList.toggle("active", !retirados);
+      $("tabRetirados").classList.toggle("active", retirados);
+      retirados ? cargarRetirados() : cargarMuro();
+    };
+    $("tabActivas").addEventListener("click", () => verGeneral(false));
+    $("tabRetirados").addEventListener("click", () => verGeneral(true));
+
     async function cargarMuro() {
       try {
-        const data = await api("muro?select=*&order=creado.desc&limit=50");
+        const data = await api("muro?select=*&retirado_por=is.null&order=creado.desc&limit=100");
         const yo = miId();
         $("muro").innerHTML = data.map(m => `
           <div class="lote" style="display:block;--c:var(--${m.retirado_por ? "verde" : "oro"})">
@@ -599,7 +643,7 @@ button{background:#183561}
             ${m.retirado_por ? `<div style="color:var(--verde);margin-top:6px">✅ Retirado por <b>${limpiar(m.retirado_por)}</b> · ${limpiar(fechaCorta(m.retirado_en))}</div>`
               : `${m.producto ? `<button type="button" class="warn" data-retirar="${limpiar(String(m.id))}">Marcar retirado</button> ` : ""}
                  ${m.user_id === yo ? `<button type="button" class="warn" data-borrar="${limpiar(String(m.id))}">Borrar</button>` : ""}`}
-          </div>`).join("") || "Todavía no hay avisos.";
+          </div>`).join("") || "No hay alertas activas.";
       } catch (e) {
         $("muro").textContent = "Error al cargar: " + e.message;
       }
@@ -610,7 +654,7 @@ button{background:#183561}
     function abrirPanel(primeraVez) {
       $("panelTitulo").textContent = primeraVez ? "Elige tu apodo" : "Ajustes";
       $("panelTexto").textContent = primeraVez ? "Así te verán tus compañeros." : "Cambia tu apodo cuando quieras.";
-      $("btnCerrar").hidden = $("btnSalir").hidden = primeraVez;
+      $("btnCerrar").hidden = $("btnSalir").hidden = $("btnReporte").hidden = primeraVez;
       $("apodo").value = apodo;
       $("msgApodo").textContent = "";
       $("panel").hidden = false;
@@ -623,6 +667,14 @@ button{background:#183561}
       } catch (e) {}
     }
     $("btnAjustes").addEventListener("click", () => abrirPanel(false));
+    $("btnReporte").addEventListener("click", () => {
+      cerrarCam();
+      $("panel").hidden = true;
+      $("reporte").hidden = false;
+      $("historial").textContent = "Cargando...";
+      cargarHistorial();
+    });
+    $("btnVolver").addEventListener("click", () => $("reporte").hidden = true);
     $("btnCerrar").addEventListener("click", () => $("panel").hidden = true);
     $("btnNombre").addEventListener("click", async () => {
       const nombre = $("apodo").value.trim();
