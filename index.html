@@ -121,6 +121,11 @@ h3{font:700 1.3rem var(--serif);margin:22px 0 4px}
 #toast{position:fixed;left:50%;bottom:110px;z-index:9;transform:translate(-50%,20px);opacity:0;pointer-events:none;padding:12px 20px;border-radius:99px;background:var(--tinta);color:#111;font-weight:700;font-size:.85rem;white-space:nowrap;transition:.25s}
 #toast.ver{opacity:1;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#btnAjustes{position:absolute;top:14px;right:12px;width:42px;height:42px;padding:9px;border-radius:50%;color:var(--oro)}
+#btnAjustes svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+#panel{position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:20px;background:#000c;backdrop-filter:blur(6px)}
+#panel .card{width:100%;max-width:420px}
+#btnNombre{margin-top:16px}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
@@ -128,7 +133,6 @@ h3{font:700 1.3rem var(--serif);margin:22px 0 4px}
 <header><svg class="sello" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 42 13v22L24 45 6 35V13Z"/><path d="m15 25 6 6 13-14"/></svg><p>Primero en vencer, primero en salir</p><h1>Control de Vencimientos</h1></header>
 <form class="card" id="login">
 <h2>Iniciar sesión</h2>
-<label for="usuario">Nombre de usuario (solo para crear cuenta)</label><input id="usuario" maxlength="30" autocomplete="nickname">
 <label for="correo">Correo</label><input id="correo" type="email" autocomplete="username" required>
 <label for="clave">Contraseña</label><input id="clave" type="password" autocomplete="current-password" required>
 <button type="submit" id="btnEntrar">Entrar</button>
@@ -185,15 +189,24 @@ h3{font:700 1.3rem var(--serif);margin:22px 0 4px}
 </main>
 <main class="card" id="vistaGeneral" hidden>
 <h2>Visión general</h2>
-<label for="autor">Tu nombre de usuario</label><input id="autor" maxlength="30">
-<button type="button" id="btnNombre" style="margin-top:8px">Guardar nombre</button>
 <label for="producto">Producto a revisar</label><select id="producto"></select>
 <label for="texto">Mensaje (opcional)</label><input id="texto" maxlength="300" placeholder="Revisar hoy">
 <button type="button" id="btnPublicar" style="margin-top:12px">Publicar</button>
 <div class="msg" id="msgGeneral"></div>
 <div id="muro"></div>
 </main>
+<button type="button" id="btnAjustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
+<div id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="panelTitulo">
+<div class="card">
+<h2 id="panelTitulo">Elige tu apodo</h2>
+<p class="pista" id="panelTexto">Así te verán tus compañeros.</p>
+<label for="apodo">Apodo</label><input id="apodo" maxlength="20" autocomplete="off" placeholder="Ej: ElReponedor">
+<button type="button" id="btnNombre">Guardar</button>
+<div class="msg" id="msgApodo"></div>
+<button type="button" id="btnCerrar" class="atras">Cerrar</button>
 <button type="button" id="btnSalir">Cerrar sesión</button>
+</div>
+</div>
 <div id="toast" role="status"></div>
 <nav class="tabs"><button type="button" class="active" data-vista="vistaInicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7M6 10v10h12V10"/></svg>Inicio</button><button type="button" data-vista="vistaAlertas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4"/></svg>Alertas<span id="contador"></span></button><button type="button" id="fab" aria-label="Escanear producto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 8v8M11 8v8M13.5 8v8M16 8v8"/></svg></button><button type="button" data-vista="vistaRegistrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nuevo</button><button type="button" data-vista="vistaGeneral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>General</button></nav>
 
@@ -385,6 +398,7 @@ h3{font:700 1.3rem var(--serif);margin:22px 0 4px}
         buscar();
       } catch (e) {
         listaEl.textContent = "Error al cargar: " + e.message;
+        $("frase").textContent = "No se pudieron cargar tus datos. Mira Alertas.";
       }
     }
 
@@ -501,7 +515,6 @@ h3{font:700 1.3rem var(--serif);margin:22px 0 4px}
     async function prepararGeneral() {
       cargarMuro();
       try {
-        $("autor").value = (await usuario()).user_metadata?.nombre || "";
         const lotes = await api("lotes?estado=eq.activo&select=*,productos(nombre)&order=fecha_vencimiento.asc");
         $("producto").innerHTML = '<option value="">Ninguno (solo mensaje)</option>' + lotes.map(l =>
           `<option value="${limpiar(String(l.id))}">${limpiar(`${l.productos?.nombre || l.codigo_barras} · ${l.pasillo} · ${l.fecha_vencimiento.split("-").reverse().join("/")}`)}</option>`).join("");
@@ -528,16 +541,39 @@ h3{font:700 1.3rem var(--serif);margin:22px 0 4px}
       }
     }
 
+    // Apodo: se pide una sola vez; luego se cambia en Ajustes
+    let apodo = "";
+    function abrirPanel(primeraVez) {
+      $("panelTitulo").textContent = primeraVez ? "Elige tu apodo" : "Ajustes";
+      $("panelTexto").textContent = primeraVez ? "Así te verán tus compañeros." : "Cambia tu apodo cuando quieras.";
+      $("btnCerrar").hidden = $("btnSalir").hidden = primeraVez;
+      $("apodo").value = apodo;
+      $("msgApodo").textContent = "";
+      $("panel").hidden = false;
+    }
+    async function cargarPerfil() {
+      try {
+        apodo = (await usuario()).user_metadata?.nombre || "";
+        if (!apodo) abrirPanel(true);
+        else cargarLotes();
+      } catch (e) {}
+    }
+    $("btnAjustes").addEventListener("click", () => abrirPanel(false));
+    $("btnCerrar").addEventListener("click", () => $("panel").hidden = true);
     $("btnNombre").addEventListener("click", async () => {
-      const nombre = $("autor").value.trim();
-      if (!nombre) return;
+      const nombre = $("apodo").value.trim();
+      if (!nombre) return $("msgApodo").textContent = "Escribe un apodo.";
       try {
         await usuario({ nombre });
-        $("msgGeneral").textContent = "Nombre guardado ✓";
+        apodo = nombre;
+        $("panel").hidden = true;
+        toast("Apodo guardado ✓");
+        cargarLotes();
       } catch (e) {
-        $("msgGeneral").textContent = e.message;
+        $("msgApodo").textContent = "No se pudo guardar. Intenta de nuevo.";
       }
     });
+
     $("btnPublicar").addEventListener("click", async () => {
       const lote = $("producto").value;
       const texto = $("texto").value.trim();
@@ -578,10 +614,7 @@ h3{font:700 1.3rem var(--serif);margin:22px 0 4px}
 
     function inicio(data, restan) {
       const hora = new Date().getHours();
-      let nombre = "";
-      try { nombre = JSON.parse(atob(sesion.access.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).user_metadata?.nombre || ""; } catch (e) {}
-      nombre = nombre ? decodeURIComponent(escape(nombre)) : "";
-      $("saludo").textContent = (hora >= 6 && hora < 12 ? "Buenos días" : hora >= 12 && hora < 20 ? "Buenas tardes" : "Buenas noches") + (nombre ? ", " + nombre : "");
+      $("saludo").textContent = (hora >= 6 && hora < 12 ? "Buenos días" : hora >= 12 && hora < 20 ? "Buenas tardes" : "Buenas noches") + (apodo ? ", " + apodo : "");
       const urgentes = restan.filter(d => d <= 7).length;
       const pct = data.length ? Math.round(100 * (data.length - urgentes) / data.length) : 100;
       $("salud").textContent = pct + "%";
@@ -699,7 +732,7 @@ h3{font:700 1.3rem var(--serif);margin:22px 0 4px}
         await auth("password", { email: $("correo").value.trim(), password: $("clave").value });
         aviso.textContent = "";
         $("clave").value = "";
-        cargarLotes();
+        cargarPerfil();
       } catch (e) {
         aviso.textContent = "No se pudo entrar: " + e.message;
       }
@@ -712,17 +745,12 @@ h3{font:700 1.3rem var(--serif);margin:22px 0 4px}
         aviso.textContent = "Escribe tu correo y una contraseña de 6 caracteres o más.";
         return;
       }
-      const nombre = $("usuario").value.trim();
-      if (!nombre) {
-        aviso.textContent = "Escribe un nombre de usuario.";
-        return;
-      }
       aviso.textContent = "Creando cuenta...";
       try {
         const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
           method: "POST",
           headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password, data: { nombre } })
+          body: JSON.stringify({ email, password })
         });
         const r = await res.json();
         if (!res.ok) throw new Error(r.msg || r.error_description || "intenta de nuevo");
@@ -733,7 +761,7 @@ h3{font:700 1.3rem var(--serif);margin:22px 0 4px}
         guardarSesion({ access: r.access_token, refresh: r.refresh_token, vence: Date.now() + r.expires_in * 1000 });
         aviso.textContent = "";
         $("clave").value = "";
-        cargarLotes();
+        cargarPerfil();
       } catch (e) {
         aviso.textContent = "No se pudo crear: " + e.message;
       }
@@ -750,7 +778,7 @@ h3{font:700 1.3rem var(--serif);margin:22px 0 4px}
     });
 
     guardarSesion(sesion);
-    if (sesion) cargarLotes();
+    if (sesion) { cargarLotes(); cargarPerfil(); }
   </script>
 </body>
 </html>
