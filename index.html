@@ -57,6 +57,7 @@ video{width:100%;display:none;border-radius:18px;margin-top:10px}
 <section class="resumen">
 <div><b id="nVencidos">–</b>vencidos</div><div><b id="nSemana">–</b>en 7 días</div><div><b id="nTotal">–</b>lotes activos</div>
 </section>
+<button type="button" id="btnAvisos" style="margin-bottom:14px">Activar avisos en este celular</button>
 <main class="card" id="vistaRegistrar">
 <h2>Nuevo lote</h2>
 <button type="button" id="btnCam"><span class="barras"></span><i></i>Escanear código con cámara</button>
@@ -292,6 +293,27 @@ video{width:100%;display:none;border-radius:18px;margin-top:10px}
       listaEl.querySelectorAll(".lote").forEach(l => l.hidden = !l.textContent.toLowerCase().includes(q));
     }
     $("buscar").addEventListener("input", buscar);
+
+    async function activarAvisos() {
+      const btn = $("btnAvisos");
+      try {
+        if (!("PushManager" in window)) throw new Error("este navegador no admite avisos");
+        if (await Notification.requestPermission() !== "granted") throw new Error("no diste permiso");
+        await navigator.serviceWorker.register("sw.js");
+        const reg = await navigator.serviceWorker.ready;
+        const llave = Uint8Array.from(atob("BNGklEdnAjSdPDvJKYWMqDCacyFjUPdZ6maEwwPCrjEVsE5QRHlkalh2jVIKM-t1hXl3rk4mjUqGfp-EZYidfrk".replace(/-/g, "+").replace(/_/g, "/") + "="), c => c.charCodeAt(0));
+        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: llave });
+        try {
+          await api("push_subs", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint, datos: sub }) }, "return=minimal");
+        } catch (e) {
+          if (!e.message.startsWith("409")) throw e;
+        }
+        btn.textContent = "Avisos activados ✓";
+      } catch (e) {
+        btn.textContent = "No se activaron: " + e.message;
+      }
+    }
+    $("btnAvisos").addEventListener("click", activarAvisos);
 
     cargarLotes();
   </script>
