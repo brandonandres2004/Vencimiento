@@ -7,69 +7,79 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#111111" />
   <style>
-    body { font-family: system-ui, sans-serif; background: #111; color: #f3f4f6; margin: 0; padding: 16px; }
-    h1 { font-size: 1.25rem; margin: 0 0 12px; }
-    .card { background: #1c1f26; border: 1px solid #2d323d; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
-    label { display: block; font-size: 0.85rem; color: #cbd5e1; margin-top: 8px; }
-    input, select, button { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 8px; border: 1px solid #3a4150; margin-top: 4px; font-size: 1rem; }
-    input, select { background: #11141a; color: #fff; }
-    button { background: #16a34a; color: #fff; border: none; font-weight: 600; cursor: pointer; margin-top: 12px; }
-    button.secondary { background: #334155; }
-    button.warn { background: #dc2626; padding: 6px 10px; font-size: 0.85rem; width: auto; margin-top: 0; }
-    .filters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
-    .filters button { margin-top: 0; padding: 8px 4px; font-size: 0.85rem; background: #262b36; }
-    .filters button.active { background: #2563eb; }
-    .lote { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid #2a2f3a; padding: 10px 0; }
-    .lote:last-child { border-bottom: none; }
-    .info { font-size: 0.85rem; color: #94a3b8; }
-    .badge { font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; background: #334155; display: inline-block; margin-top: 4px; }
-    .msg { font-size: 0.9rem; margin-top: 8px; color: #86efac; }
-    video { width: 100%; border-radius: 10px; background: #000; display: none; margin-top: 8px; }
-  </style>
+:root{--bg:#0b1020;--panel:#141b31;--linea:#27314f;--tinta:#f3efe6;--suave:#97a0bd;--oro:#e8c77e;--rojo:#ff6b6b;--ambar:#ffc15e;--verde:#4fd1a5}
+*{box-sizing:border-box}
+body{margin:0;padding:22px 16px 120px;min-height:100vh;color:var(--tinta);font-family:Manrope,system-ui,sans-serif;background:radial-gradient(90% 45% at 100% 0,#3a2d6b99,transparent),radial-gradient(80% 40% at 0 20%,#0f4c5c88,transparent),var(--bg);background-attachment:fixed}
+header p{margin:0;color:var(--oro);font-size:.85rem}
+h1{margin:4px 0 18px;font:600 2rem/1.1 Fraunces,Georgia,serif}
+.resumen{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:18px;background:linear-gradient(135deg,#ffffff14,#ffffff05);border:1px solid #ffffff1f;border-radius:22px;padding:14px 0}
+.resumen div{text-align:center;font-size:.75rem;color:var(--suave)}
+.resumen div+div{border-left:1px solid var(--linea)}
+.resumen b{display:block;font:600 2rem Fraunces,Georgia,serif;color:var(--verde)}
+.resumen div:first-child b{color:var(--rojo)}
+.resumen div:nth-child(2) b{color:var(--ambar)}
+.card{background:#141b31d9;border:1px solid var(--linea);border-radius:26px;padding:18px;box-shadow:0 20px 40px #0006}
+h2{margin:0 0 14px;font:600 1.25rem Fraunces,Georgia,serif}
+label{display:block;margin:14px 0 6px;font-size:.8rem;color:var(--suave)}
+input,select,button{width:100%;font:inherit;border-radius:14px;border:1px solid var(--linea);padding:13px 14px;background:#0b1020;color:var(--tinta)}
+input:focus,select:focus{outline:2px solid var(--oro);border-color:transparent}
+button{cursor:pointer;font-weight:700}
+button:active{transform:scale(.97)}
+#btnCam{position:relative;overflow:hidden;padding:20px;border:1px dashed var(--oro);background:#e8c77e0f}
+.barras{display:block;width:170px;height:48px;margin:0 auto 10px;background:repeating-linear-gradient(90deg,var(--tinta) 0 3px,transparent 3px 7px,var(--tinta) 7px 8px,transparent 8px 13px,var(--tinta) 13px 18px,transparent 18px 21px)}
+#btnCam i{position:absolute;left:18%;right:18%;top:22px;height:2px;background:var(--rojo);box-shadow:0 0 12px 3px var(--rojo);animation:laser 1.8s ease-in-out infinite alternate}
+@keyframes laser{to{top:64px}}
+@media(prefers-reduced-motion:reduce){#btnCam i{animation:none;top:42px}}
+video{width:100%;display:none;border-radius:18px;margin-top:10px}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#btnGuardar{margin-top:20px;border:0;padding:16px;color:#221a05;background:linear-gradient(135deg,#f6dfa4,#d3a84f);box-shadow:0 10px 24px #d3a84f44}
+#btnGuardar:disabled{opacity:.5}
+.msg{margin-top:10px;font-size:.9rem;text-align:center}
+.filters{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0}
+.filters button{padding:9px 0;border-radius:99px;font-size:.85rem}
+.filters .active{background:var(--oro);border-color:var(--oro);color:#221a05}
+.lote{display:grid;grid-template-columns:66px 1fr;gap:4px 12px;margin-top:12px;padding:12px;border-radius:18px;background:#0b1020;border:1px solid var(--linea);border-left:5px solid var(--c)}
+.rojo{--c:var(--rojo)}.amarillo{--c:var(--ambar)}.verde{--c:var(--verde)}
+.dias{grid-row:span 2;align-self:center;text-align:center;color:var(--c);font-size:.7rem}
+.dias b{display:block;font:600 2rem/1 Fraunces,Georgia,serif}
+.info{font-size:.8rem;color:var(--suave);margin-top:2px}
+.warn{justify-self:start;width:auto;padding:6px 14px;margin-top:6px;border-radius:99px;font-size:.8rem;background:transparent}
+.tabs{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;border-radius:99px;background:#1b2440f2;border:1px solid #ffffff1f;box-shadow:0 12px 30px #000a}
+.tabs button{border:0;border-radius:99px;background:transparent;color:var(--suave)}
+.tabs .active{background:var(--tinta);color:var(--bg)}
+#contador:not(:empty){margin-left:8px;padding:1px 8px;border-radius:99px;background:var(--rojo);color:#fff;font-size:.75rem}
+[hidden]{display:none!important}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Manrope:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <body>
-  <h1>Control de Vencimientos (FEFO)</h1>
-
-  <div class="card">
-    <strong>1. Registrar lote</strong>
-    <button type="button" class="secondary" id="btnCam">Escanear código con cámara</button>
-    <video id="video" playsinline muted></video>
-
-    <label for="codigo">Código de barras</label>
-    <input id="codigo" inputmode="numeric" placeholder="Ej: 7801234567890" />
-
-    <label for="nombre">Nombre del producto (si es nuevo)</label>
-    <input id="nombre" placeholder="Ej: Leche entera 1L" />
-
-    <label for="categoria">Categoría (para productos nuevos o si escribes el nombre)</label>
-    <select id="categoria">
-      <option value="lacteos">Lácteos</option>
-      <option value="cremas">Cremas</option>
-      <option value="manjar">Manjar / Dulce de leche</option>
-      <option value="mermeladas">Mermeladas</option>
-      <option value="chocolates">Chocolates</option>
-    </select>
-
-    <label for="pasillo">Pasillo</label>
-    <input id="pasillo" placeholder="Ej: Pasillo 4" />
-
-    <label for="fecha">Fecha de vencimiento</label>
-    <input id="fecha" type="date" />
-
-    <button type="button" id="btnGuardar">Guardar lote</button>
-    <div class="msg" id="msg"></div>
-  </div>
-
-  <div class="card">
-    <strong>2. Próximos a vencer</strong>
-    <div class="filters">
-      <button type="button" data-dias="30" class="filter-btn active">30d</button>
-      <button type="button" data-dias="7" class="filter-btn">7d</button>
-      <button type="button" data-dias="3" class="filter-btn">3d</button>
-      <button type="button" data-dias="1" class="filter-btn">1d</button>
-    </div>
-    <div id="lista">El JavaScript no se está ejecutando. Abre este archivo en Chrome.</div>
-  </div>
+<header><p>Primero en vencer, primero en salir</p><h1>Control de Vencimientos</h1></header>
+<section class="resumen">
+<div><b id="nVencidos">–</b>vencidos</div><div><b id="nSemana">–</b>en 7 días</div><div><b id="nTotal">–</b>lotes activos</div>
+</section>
+<main class="card" id="vistaRegistrar">
+<h2>Nuevo lote</h2>
+<button type="button" id="btnCam"><span class="barras"></span><i></i>Escanear código con cámara</button>
+<video id="video" playsinline muted></video>
+<label for="codigo">Código de barras</label><input id="codigo" inputmode="numeric" placeholder="7801234567890">
+<label for="nombre">Nombre del producto (si es nuevo)</label><input id="nombre" placeholder="Leche entera 1L">
+<div class="dos">
+<div><label for="categoria">Categoría</label><select id="categoria"><option value="lacteos">Lácteos</option><option value="cremas">Cremas</option><option value="manjar">Manjar</option><option value="mermeladas">Mermeladas</option><option value="chocolates">Chocolates</option></select></div>
+<div><label for="pasillo">Pasillo</label><input id="pasillo" placeholder="Pasillo 4"></div>
+</div>
+<label for="fecha">Fecha de vencimiento</label><input id="fecha" type="date" style="color-scheme:dark">
+<button type="button" id="btnGuardar">Guardar lote</button>
+<div class="msg" id="msg"></div>
+</main>
+<main class="card" id="vistaAlertas" hidden>
+<h2>Próximos a vencer</h2>
+<input id="buscar" type="search" placeholder="Buscar producto o pasillo" aria-label="Buscar">
+<div class="filters">
+<button type="button" data-dias="30" class="filter-btn active">30d</button><button type="button" data-dias="7" class="filter-btn">7d</button><button type="button" data-dias="3" class="filter-btn">3d</button><button type="button" data-dias="1" class="filter-btn">1d</button>
+</div>
+<div id="lista">El JavaScript no se está ejecutando.</div>
+</main>
+<nav class="tabs"><button type="button" class="active" data-vista="vistaRegistrar">Registrar</button><button type="button" data-vista="vistaAlertas">Alertas<span id="contador"></span></button></nav>
 
   <script>
     const SUPABASE_URL = "https://ctmuacjdmpfqfwwlshco.supabase.co";
@@ -178,6 +188,13 @@
         const hoy = new Date();
         hoy.setHours(0, 0, 0, 0);
 
+        $("contador").textContent = data.filter(i => Math.round((new Date(i.fecha_vencimiento + "T00:00:00") - hoy) / 86400000) <= 7).length || "";
+
+        const restan = data.map(i => Math.round((new Date(i.fecha_vencimiento + "T00:00:00") - hoy) / 86400000));
+        $("nVencidos").textContent = restan.filter(d => d < 0).length;
+        $("nSemana").textContent = restan.filter(d => d >= 0 && d <= 7).length;
+        $("nTotal").textContent = data.length;
+
         const filtrados = data
           .map(item => ({
             ...item,
@@ -191,15 +208,14 @@
         }
 
         listaEl.innerHTML = filtrados.map(item => `
-          <div class="lote">
-            <div>
-              <div><strong>${limpiar(item.productos?.nombre || item.codigo_barras)}</strong></div>
-              <div class="info">${limpiar(item.pasillo)} · Vence: ${limpiar(item.fecha_vencimiento)}</div>
-              <span class="badge">${item.dias < 0 ? "Vencido" : item.dias === 0 ? "Vence hoy" : `Faltan ${item.dias} día(s)`}</span>
-            </div>
-            <button type="button" class="warn" data-id="${limpiar(String(item.id))}">Retirado</button>
+          <div class="lote ${item.dias <= 3 ? "rojo" : item.dias <= 7 ? "amarillo" : "verde"}">
+            <div class="dias"><b>${Math.abs(item.dias)}</b>${item.dias < 0 ? "días vencido" : item.dias === 0 ? "vence hoy" : "días"}</div>
+            <div><strong>${limpiar(item.productos?.nombre || item.codigo_barras)}</strong>
+              <div class="info">${limpiar(item.pasillo)} · Vence ${limpiar(item.fecha_vencimiento.split("-").reverse().join("/"))}</div></div>
+            <button type="button" class="warn" data-id="${limpiar(String(item.id))}">Marcar retirado</button>
           </div>
         `).join("");
+        buscar();
       } catch (e) {
         listaEl.textContent = "Error al cargar: " + e.message;
       }
@@ -260,6 +276,22 @@
         cargarLotes();
       });
     });
+
+    document.querySelectorAll(".tabs button").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tabs button").forEach(b => {
+          b.classList.toggle("active", b === tab);
+          $(b.dataset.vista).hidden = b !== tab;
+        });
+        if (tab.dataset.vista === "vistaAlertas") cargarLotes();
+      });
+    });
+
+    function buscar() {
+      const q = $("buscar").value.toLowerCase();
+      listaEl.querySelectorAll(".lote").forEach(l => l.hidden = !l.textContent.toLowerCase().includes(q));
+    }
+    $("buscar").addEventListener("input", buscar);
 
     cargarLotes();
   </script>
