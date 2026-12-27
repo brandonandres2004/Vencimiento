@@ -44,7 +44,7 @@ video{width:100%;display:none;border-radius:18px;margin-top:10px}
 .dias b{display:block;font:600 2rem/1 Fraunces,Georgia,serif}
 .info{font-size:.8rem;color:var(--suave);margin-top:2px}
 .warn{justify-self:start;width:auto;padding:6px 14px;margin-top:6px;border-radius:99px;font-size:.8rem;background:transparent}
-.tabs{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;border-radius:99px;background:#1b2440f2;border:1px solid #ffffff1f;box-shadow:0 12px 30px #000a}
+.tabs{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;border-radius:99px;background:#1b2440f2;border:1px solid #ffffff1f;box-shadow:0 12px 30px #000a}
 .tabs button{border:0;border-radius:99px;background:transparent;color:var(--suave)}
 .tabs .active{background:var(--tinta);color:var(--bg)}
 #contador:not(:empty){margin-left:8px;padding:1px 8px;border-radius:99px;background:var(--rojo);color:#fff;font-size:.75rem}
@@ -63,6 +63,7 @@ body:not(.fuera) #login{display:none}
 <label for="correo">Correo</label><input id="correo" type="email" autocomplete="username" required>
 <label for="clave">Contraseña</label><input id="clave" type="password" autocomplete="current-password" required>
 <button type="submit" id="btnEntrar">Entrar</button>
+<button type="button" id="btnCrear" style="margin-top:10px">Crear cuenta nueva</button>
 <div class="msg" id="msgLogin"></div>
 </form>
 <section class="resumen">
@@ -91,8 +92,16 @@ body:not(.fuera) #login{display:none}
 </div>
 <div id="lista">El JavaScript no se está ejecutando.</div>
 </main>
+<main class="card" id="vistaGeneral" hidden>
+<h2>Visión general</h2>
+<label for="autor">Tu nombre</label><input id="autor" maxlength="40" placeholder="Brandon">
+<label for="texto">Aviso para todos</label><input id="texto" maxlength="300" placeholder="Revisar lácteos del pasillo 4">
+<button type="button" id="btnPublicar" style="margin-top:12px">Publicar</button>
+<div class="msg" id="msgGeneral"></div>
+<div id="muro"></div>
+</main>
 <button type="button" id="btnSalir">Cerrar sesión</button>
-<nav class="tabs"><button type="button" class="active" data-vista="vistaRegistrar">Registrar</button><button type="button" data-vista="vistaAlertas">Alertas<span id="contador"></span></button></nav>
+<nav class="tabs"><button type="button" class="active" data-vista="vistaRegistrar">Registrar</button><button type="button" data-vista="vistaAlertas">Alertas<span id="contador"></span></button><button type="button" data-vista="vistaGeneral">General</button></nav>
 
   <script>
     const SUPABASE_URL = "https://ctmuacjdmpfqfwwlshco.supabase.co";
@@ -205,7 +214,7 @@ body:not(.fuera) #login{display:none}
       try {
         // Sin nombre escrito, no se sobrescribe un producto que ya existe
         const modo = nombre ? "merge-duplicates" : "ignore-duplicates";
-        await api("productos?on_conflict=codigo_barras", {
+        await api("productos?on_conflict=user_id,codigo_barras", {
           method: "POST",
           body: JSON.stringify([{ codigo_barras: codigo, nombre: nombre || `Producto ${codigo}`, categoria }])
         }, `resolution=${modo},return=representation`);
@@ -270,6 +279,7 @@ body:not(.fuera) #login{display:none}
             <div><strong>${limpiar(item.productos?.nombre || item.codigo_barras)}</strong>
               <div class="info">${limpiar(item.pasillo)} · Vence ${limpiar(item.fecha_vencimiento.split("-").reverse().join("/"))}</div></div>
             <button type="button" class="warn" data-id="${limpiar(String(item.id))}">Marcar retirado</button>
+            <span></span><button type="button" class="warn" data-compartir="${limpiar(`${item.productos?.nombre || item.codigo_barras} · ${item.pasillo} · Vence ${item.fecha_vencimiento.split("-").reverse().join("/")}`).replace(/"/g, "&quot;")}">Compartir en General</button>
           </div>
         `).join("");
         buscar();
@@ -322,8 +332,15 @@ body:not(.fuera) #login{display:none}
     $("btnGuardar").addEventListener("click", guardarLote);
     $("btnCam").addEventListener("click", escanear);
     listaEl.addEventListener("click", ev => {
-      const id = ev.target.dataset.id;
+      const { id, compartir } = ev.target.dataset;
       if (id) marcarRetirado(id);
+      if (compartir) {
+        ev.target.disabled = true;
+        publicar(compartir).then(ok => {
+          ev.target.textContent = ok ? "Compartido ✓" : "No se pudo compartir";
+          ev.target.disabled = ok;
+        });
+      }
     });
     document.querySelectorAll(".filter-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -341,6 +358,7 @@ body:not(.fuera) #login{display:none}
           $(b.dataset.vista).hidden = b !== tab;
         });
         if (tab.dataset.vista === "vistaAlertas") cargarLotes();
+        if (tab.dataset.vista === "vistaGeneral") cargarMuro();
       });
     });
 
@@ -349,6 +367,65 @@ body:not(.fuera) #login{display:none}
       listaEl.querySelectorAll(".lote").forEach(l => l.hidden = !l.textContent.toLowerCase().includes(q));
     }
     $("buscar").addEventListener("input", buscar);
+
+    // Visión general: lo que se publica aquí lo ven todas las cuentas
+    try { $("autor").value = localStorage.getItem("autor") || ""; } catch (e) {}
+
+    function miId() {
+      const parte = sesion.access.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      return JSON.parse(atob(parte)).sub;
+    }
+
+    async function publicar(texto) {
+      const autor = $("autor").value.trim() || "Sin nombre";
+      try {
+        localStorage.setItem("autor", $("autor").value.trim());
+      } catch (e) {}
+      try {
+        await api("muro", { method: "POST", body: JSON.stringify({ autor, texto }) });
+        return true;
+      } catch (e) {
+        $("msgGeneral").textContent = "No se pudo publicar: " + e.message;
+        return false;
+      }
+    }
+
+    async function cargarMuro() {
+      try {
+        const data = await api("muro?select=*&order=creado.desc&limit=50");
+        const yo = miId();
+        $("muro").innerHTML = data.map(m => `
+          <div class="lote" style="display:block;--c:var(--oro)">
+            <strong>${limpiar(m.texto)}</strong>
+            <div class="info">${limpiar(m.autor)} · ${limpiar(new Date(m.creado).toLocaleString("es-CL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))}</div>
+            ${m.user_id === yo ? `<button type="button" class="warn" data-borrar="${limpiar(String(m.id))}">Borrar</button>` : ""}
+          </div>`).join("") || "Todavía no hay avisos.";
+      } catch (e) {
+        $("muro").textContent = "Error al cargar: " + e.message;
+      }
+    }
+
+    $("btnPublicar").addEventListener("click", async () => {
+      const texto = $("texto").value.trim();
+      if (!texto) return;
+      $("btnPublicar").disabled = true;
+      $("msgGeneral").textContent = "";
+      if (await publicar(texto)) {
+        $("texto").value = "";
+        await cargarMuro();
+      }
+      $("btnPublicar").disabled = false;
+    });
+    $("muro").addEventListener("click", async ev => {
+      const id = ev.target.dataset.borrar;
+      if (!id) return;
+      try {
+        await api(`muro?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+        cargarMuro();
+      } catch (e) {
+        $("msgGeneral").textContent = "No se pudo borrar: " + e.message;
+      }
+    });
 
     async function activarAvisos() {
       const btn = $("btnAvisos");
@@ -384,7 +461,42 @@ body:not(.fuera) #login{display:none}
         aviso.textContent = "No se pudo entrar: " + e.message;
       }
     });
-    $("btnSalir").addEventListener("click", () => {
+    $("btnCrear").addEventListener("click", async () => {
+      const aviso = $("msgLogin");
+      const email = $("correo").value.trim();
+      const password = $("clave").value;
+      if (!email || password.length < 6) {
+        aviso.textContent = "Escribe tu correo y una contraseña de 6 caracteres o más.";
+        return;
+      }
+      aviso.textContent = "Creando cuenta...";
+      try {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+          method: "POST",
+          headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password })
+        });
+        const r = await res.json();
+        if (!res.ok) throw new Error(r.msg || r.error_description || "intenta de nuevo");
+        if (!r.access_token) {
+          aviso.textContent = "Cuenta creada. Revisa tu correo para confirmarla y luego entra.";
+          return;
+        }
+        guardarSesion({ access: r.access_token, refresh: r.refresh_token, vence: Date.now() + r.expires_in * 1000 });
+        aviso.textContent = "";
+        $("clave").value = "";
+        cargarLotes();
+      } catch (e) {
+        aviso.textContent = "No se pudo crear: " + e.message;
+      }
+    });
+    $("btnSalir").addEventListener("click", async () => {
+      // Este celular deja de recibir los avisos de la cuenta que sale
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager.getSubscription();
+        await sub?.unsubscribe();
+      } catch (e) {}
       guardarSesion(null);
       location.reload();
     });
