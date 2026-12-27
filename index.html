@@ -429,6 +429,7 @@ button{background:#183561}
       }
     }
 
+    let cerrarCam = () => {};
     async function escanear() {
       if (escaneando) return;
       if (!("BarcodeDetector" in window) || !navigator.mediaDevices) {
@@ -436,22 +437,27 @@ button{background:#183561}
       }
       escaneando = true;
       const video = $("video");
-      let stream;
-      const cerrar = () => {
+      let stream, cerrada = false;
+      const cerrar = cerrarCam = () => {
+        cerrada = true;
+        video.srcObject = null;
         stream?.getTracks().forEach(t => t.stop());
         video.style.display = "none";
         escaneando = false;
       };
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        if (cerrada) return stream.getTracks().forEach(t => t.stop());
         video.srcObject = stream;
         video.style.display = "block";
         await video.play();
 
         const detector = new BarcodeDetector({ formats: ["ean_13", "ean_8", "code_128", "upc_a", "upc_e"] });
         const buscar = async () => {
+          if (cerrada) return;
           try {
             const codes = await detector.detect(video);
+            if (cerrada) return;
             if (codes.length) {
               $("codigo").value = codes[0].rawValue;
               setMsg("Código detectado: " + codes[0].rawValue);
@@ -460,12 +466,14 @@ button{background:#183561}
             }
             setTimeout(buscar, 500);
           } catch (e) {
+            if (cerrada) return;
             cerrar();
             setMsg("Error al escanear: " + e.message, true);
           }
         };
         buscar();
       } catch (e) {
+        if (cerrada) return;
         cerrar();
         setMsg("No se pudo abrir la cámara: " + e.message, true);
       }
@@ -473,6 +481,9 @@ button{background:#183561}
 
     $("btnGuardar").addEventListener("click", guardarLote);
     $("btnCam").addEventListener("click", escanear);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) cerrarCam(); });
+    $("video").addEventListener("click", () => cerrarCam());
+    document.querySelectorAll("[data-ir]").forEach(b => b.addEventListener("click", () => cerrarCam()));
     listaEl.addEventListener("click", ev => {
       const { id, compartir } = ev.target.dataset;
       if (id) marcarRetirado(id);
@@ -495,6 +506,7 @@ button{background:#183561}
 
     document.querySelectorAll(".tabs button[data-vista]").forEach(tab => {
       tab.addEventListener("click", () => {
+        cerrarCam();
         document.querySelectorAll(".tabs button[data-vista]").forEach(b => {
           b.classList.toggle("active", b === tab);
           $(b.dataset.vista).hidden = b !== tab;
