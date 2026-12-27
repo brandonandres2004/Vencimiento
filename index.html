@@ -401,13 +401,34 @@ button{background:#183561}
       }
     }
 
+    // "cuatro", "4" y "pasillo 4" van a la misma pestaña
+    function nombrePasillo(v) {
+      const nums = ["uno","dos","tres","cuatro","cinco","seis","siete","ocho","nueve","diez","once","doce","trece","catorce","quince","dieciseis","diecisiete","dieciocho","diecinueve","veinte"];
+      let t = String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^\s*pasillo\s*/, "").trim();
+      if (!t) return "Sin pasillo";
+      if (nums.includes(t)) t = String(nums.indexOf(t) + 1);
+      return "Pasillo " + (/^\d+$/.test(t) ? Number(t) : t.toUpperCase());
+    }
+    function porPasillo(caja, items, pasillo, tarjeta) {
+      const abiertos = new Set([...caja.querySelectorAll("details[open]")].map(d => d.dataset.p));
+      const grupos = {};
+      items.forEach(i => (grupos[nombrePasillo(pasillo(i))] ||= []).push(i));
+      caja.innerHTML = Object.keys(grupos).sort((a, b) => a.localeCompare(b, "es", { numeric: true })).map(p =>
+        `<details data-p="${limpiar(p)}"${abiertos.has(p) ? " open" : ""}><summary style="cursor:pointer;padding:14px;margin-top:10px;border:1px solid var(--linea);border-radius:12px;font-weight:700;color:var(--oro)">${limpiar(p)} (${grupos[p].length})</summary>${grupos[p].map(tarjeta).join("")}</details>`).join("");
+    }
+    const pasilloDeAviso = m => {
+      const partes = (m.producto || "").split(" · ");
+      const i = partes.findIndex(x => x.startsWith("Código "));
+      const sig = i >= 0 ? partes[i + 1] || "" : "";
+      return sig.startsWith("Vence ") ? "" : sig;
+    };
+
     async function cargarHistorial() {
       const caja = $("historial");
       try {
         const data = await api("lotes?estado=eq.retirado&select=*,productos(nombre)&order=retirado_en.desc.nullslast&limit=500");
-        const grupos = {};
-        data.forEach(l => (grupos[(l.pasillo || "").trim().toUpperCase() || "SIN PASILLO"] ||= []).push(l));
-        caja.innerHTML = Object.keys(grupos).sort((x, y) => x.localeCompare(y, "es", { numeric: true })).map(p => `<h3>${limpiar(p)} (${grupos[p].length})</h3>` + grupos[p].map(l => `<div class="lote"><strong>${limpiar(l.productos?.nombre || l.codigo_barras)}</strong><br><small>Vencimiento ${limpiar(l.fecha_vencimiento.split("-").reverse().join("/"))}<br>Retirado${l.retirado_en ? " el " + new Date(l.retirado_en).toLocaleString("es-CL") : ""}${l.retirado_por ? " por " + limpiar(l.retirado_por) : ""}</small></div>`).join("")).join("") || '<p class="pista">Aún no has retirado productos.</p>';
+        porPasillo(caja, data, l => l.pasillo, l => `<div class="lote"><strong>${limpiar(l.productos?.nombre || l.codigo_barras)}</strong><br><small>Vencimiento ${limpiar(l.fecha_vencimiento.split("-").reverse().join("/"))}<br>Retirado${l.retirado_en ? " el " + new Date(l.retirado_en).toLocaleString("es-CL") : ""}${l.retirado_por ? " por " + limpiar(l.retirado_por) : ""}</small></div>`);
+        if (!data.length) caja.innerHTML = '<p class="pista">Aún no has retirado productos.</p>';
       } catch (e) {
         caja.textContent = "Error al cargar: " + e.message;
       }
@@ -440,7 +461,7 @@ button{background:#183561}
           return;
         }
 
-        listaEl.innerHTML = filtrados.map(item => `
+        porPasillo(listaEl, filtrados, item => item.pasillo, item => `
           <div class="lote ${item.dias <= 3 ? "rojo" : item.dias <= 7 ? "amarillo" : "verde"}">
             <div class="dias"><b>${Math.abs(item.dias)}</b>${item.dias < 0 ? "días vencido" : item.dias === 0 ? "vence hoy" : "días"}</div>
             <div><strong>${limpiar(item.productos?.nombre || item.codigo_barras)}</strong>
@@ -448,7 +469,7 @@ button{background:#183561}
             <button type="button" class="warn" data-id="${limpiar(String(item.id))}">Marcar retirado</button>
             <span></span><button type="button" class="warn" data-compartir="${limpiar(String(item.id))}">Compartir en General</button>
           </div>
-        `).join("");
+        `);
         buscar();
       } catch (e) {
         listaEl.textContent = "Error al cargar: " + e.message;
@@ -558,6 +579,10 @@ button{background:#183561}
     function buscar() {
       const q = $("buscar").value.toLowerCase();
       listaEl.querySelectorAll(".lote").forEach(l => l.hidden = !l.textContent.toLowerCase().includes(q));
+      listaEl.querySelectorAll("details").forEach(d => {
+        d.hidden = !d.querySelector(".lote:not([hidden])");
+        if (q) d.open = true;
+      });
     }
     $("buscar").addEventListener("input", buscar);
 
@@ -604,19 +629,12 @@ button{background:#183561}
       const caja = $("muroRetirados");
       try {
         const data = await api("muro?select=*&retirado_por=not.is.null&order=retirado_en.desc&limit=300");
-        const grupos = {};
-        data.forEach(m => {
-          const partes = (m.producto || "").split(" · ");
-          const i = partes.findIndex(x => x.startsWith("Código "));
-          const sig = i >= 0 ? partes[i + 1] || "" : "";
-          const pasillo = sig && !sig.startsWith("Vence ") ? sig.trim().toUpperCase() : "SIN PASILLO";
-          (grupos[pasillo] ||= []).push(m);
-        });
-        caja.innerHTML = Object.keys(grupos).sort((a, b) => a.localeCompare(b, "es", { numeric: true })).map(p => `<h3>${limpiar(p)} (${grupos[p].length})</h3>` + grupos[p].map(m => `<div class="lote" style="display:block;--c:var(--verde)">
+        porPasillo(caja, data, pasilloDeAviso, m => `<div class="lote" style="display:block;--c:var(--verde)">
             <strong>${limpiar(m.producto || m.texto)}</strong>
             <div style="color:var(--verde);margin-top:6px">✅ Retirado por <b>${limpiar(m.retirado_por)}</b> · ${limpiar(fechaCorta(m.retirado_en))}</div>
             <div class="info">Publicado por ${limpiar(m.autor)}</div>
-          </div>`).join("")).join("") || '<p class="pista">Aún no hay retirados compartidos.</p>';
+          </div>`);
+        if (!data.length) caja.innerHTML = '<p class="pista">Aún no hay retirados compartidos.</p>';
       } catch (e) {
         caja.textContent = "Error al cargar: " + e.message;
       }
@@ -635,7 +653,7 @@ button{background:#183561}
       try {
         const data = await api("muro?select=*&retirado_por=is.null&order=creado.desc&limit=100");
         const yo = miId();
-        $("muro").innerHTML = data.map(m => `
+        porPasillo($("muro"), data, pasilloDeAviso, m => `
           <div class="lote" style="display:block;--c:var(--${m.retirado_por ? "verde" : "oro"})">
             ${m.producto ? `<strong>${limpiar(m.producto)}</strong>` : ""}
             <div>${limpiar(m.texto)}</div>
@@ -643,7 +661,8 @@ button{background:#183561}
             ${m.retirado_por ? `<div style="color:var(--verde);margin-top:6px">✅ Retirado por <b>${limpiar(m.retirado_por)}</b> · ${limpiar(fechaCorta(m.retirado_en))}</div>`
               : `${m.producto ? `<button type="button" class="warn" data-retirar="${limpiar(String(m.id))}">Marcar retirado</button> ` : ""}
                  ${m.user_id === yo ? `<button type="button" class="warn" data-borrar="${limpiar(String(m.id))}">Borrar</button>` : ""}`}
-          </div>`).join("") || "No hay alertas activas.";
+          </div>`);
+        if (!data.length) $("muro").textContent = "No hay alertas activas.";
       } catch (e) {
         $("muro").textContent = "Error al cargar: " + e.message;
       }
