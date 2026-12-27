@@ -1,245 +1,265 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Control de Vencimientos</title>
-<style>
-body { font-family: system-ui, sans-serif; background: #111; color: #f3f4f6; margin: 0; padding: 16px; }
-h1 { font-size: 1.25rem; margin: 0 0 12px; }
-.card { background: #1c1f26; border: 1px solid #2d323d; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
-label { display: block; font-size: 0.85rem; color: #cbd5e1; margin-top: 8px; }
-input, select, button { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 8px; border: 1px solid #3a4150; margin-top: 4px; font-size: 1rem; }
-input, select { background: #11141a; color: #fff; }
-button { background: #16a34a; color: #fff; border: none; font-weight: 600; cursor: pointer; margin-top: 12px; }
-button.secondary { background: #334155; }
-button.warn { background: #dc2626; padding: 6px 10px; font-size: 0.85rem; width: auto; margin-top: 0; }
-.filters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
-.filters button { margin-top: 0; padding: 8px 4px; font-size: 0.85rem; background: #262b36; }
-.filters button.active { background: #2563eb; }
-.lote { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid #2a2f3a; padding: 10px 0; }
-.lote:last-child { border-bottom: none; }
-.info { font-size: 0.85rem; color: #94a3b8; }
-.badge { font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; background: #334155; display: inline-block; margin-top: 4px; }
-.msg { font-size: 0.9rem; margin-top: 8px; color: #86efac; }
-video { width: 100%; border-radius: 10px; background: #000; display: none; margin-top: 8px; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control de Vencimientos</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #111; color: #f3f4f6; margin: 0; padding: 16px; }
+    h1 { font-size: 1.25rem; margin: 0 0 12px; }
+    .card { background: #1c1f26; border: 1px solid #2d323d; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+    label { display: block; font-size: 0.85rem; color: #cbd5e1; margin-top: 8px; }
+    input, select, button { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 8px; border: 1px solid #3a4150; margin-top: 4px; font-size: 1rem; }
+    input, select { background: #11141a; color: #fff; }
+    button { background: #16a34a; color: #fff; border: none; font-weight: 600; cursor: pointer; margin-top: 12px; }
+    button.secondary { background: #334155; }
+    button.warn { background: #dc2626; padding: 6px 10px; font-size: 0.85rem; width: auto; margin-top: 0; }
+    .filters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+    .filters button { margin-top: 0; padding: 8px 4px; font-size: 0.85rem; background: #262b36; }
+    .filters button.active { background: #2563eb; }
+    .lote { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid #2a2f3a; padding: 10px 0; }
+    .lote:last-child { border-bottom: none; }
+    .info { font-size: 0.85rem; color: #94a3b8; }
+    .badge { font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; background: #334155; display: inline-block; margin-top: 4px; }
+    .msg { font-size: 0.9rem; margin-top: 8px; color: #86efac; }
+    video { width: 100%; border-radius: 10px; background: #000; display: none; margin-top: 8px; }
+  </style>
 </head>
 <body>
-<h1>Control de Vencimientos (FEFO)</h1>
+  <h1>Control de Vencimientos (FEFO) v3</h1>
 
-<div class="card">
-<strong>1. Registrar lote</strong>
-<button type="button" class="secondary" id="btnCam">Escanear código con cámara</button>
-<video id="video" playsinline muted></video>
+  <div class="card">
+    <strong>1. Registrar lote</strong>
+    <button type="button" class="secondary" id="btnCam">Escanear código con cámara</button>
+    <video id="video" playsinline muted></video>
 
-<label for="codigo">Código de barras</label>
-<input id="codigo" inputmode="numeric" placeholder="Ej: 7801234567890" />
+    <label for="codigo">Código de barras</label>
+    <input id="codigo" inputmode="numeric" placeholder="Ej: 7801234567890" />
 
-<label for="nombre">Nombre del producto (si es nuevo)</label>
-<input id="nombre" placeholder="Ej: Leche entera 1L" />
+    <label for="nombre">Nombre del producto (si es nuevo)</label>
+    <input id="nombre" placeholder="Ej: Leche entera 1L" />
 
-<label for="categoria">Categoría (para productos nuevos o si escribes el nombre)</label>
-<select id="categoria">
-<option value="lacteos">Lácteos</option>
-<option value="cremas">Cremas</option>
-<option value="manjar">Manjar / Dulce de leche</option>
-<option value="mermeladas">Mermeladas</option>
-<option value="chocolates">Chocolates</option>
-</select>
+    <label for="categoria">Categoría (para productos nuevos o si escribes el nombre)</label>
+    <select id="categoria">
+      <option value="lacteos">Lácteos</option>
+      <option value="cremas">Cremas</option>
+      <option value="manjar">Manjar / Dulce de leche</option>
+      <option value="mermeladas">Mermeladas</option>
+      <option value="chocolates">Chocolates</option>
+    </select>
 
-<label for="pasillo">Pasillo</label>
-<input id="pasillo" placeholder="Ej: Pasillo 4" />
+    <label for="pasillo">Pasillo</label>
+    <input id="pasillo" placeholder="Ej: Pasillo 4" />
 
-<label for="fecha">Fecha de vencimiento</label>
-<input id="fecha" type="date" />
+    <label for="fecha">Fecha de vencimiento</label>
+    <input id="fecha" type="date" />
 
-<button type="button" id="btnGuardar">Guardar lote</button>
-<div class="msg" id="msg"></div>
-</div>
+    <button type="button" id="btnGuardar">Guardar lote</button>
+    <div class="msg" id="msg"></div>
+  </div>
 
-<div class="card">
-<strong>2. Próximos a vencer</strong>
-<div class="filters">
-<button type="button" data-dias="30" class="filter-btn active">30d</button>
-<button type="button" data-dias="7" class="filter-btn">7d</button>
-<button type="button" data-dias="3" class="filter-btn">3d</button>
-<button type="button" data-dias="1" class="filter-btn">1d</button>
-</div>
-<div id="lista">El JavaScript no se está ejecutando. Abre este archivo en Chrome.</div>
-</div>
+  <div class="card">
+    <strong>2. Próximos a vencer</strong>
+    <div class="filters">
+      <button type="button" data-dias="30" class="filter-btn active">30d</button>
+      <button type="button" data-dias="7" class="filter-btn">7d</button>
+      <button type="button" data-dias="3" class="filter-btn">3d</button>
+      <button type="button" data-dias="1" class="filter-btn">1d</button>
+    </div>
+    <div id="lista">El JavaScript no se está ejecutando. Abre este archivo en Chrome.</div>
+  </div>
 
-<script>
-const SUPABASE_URL = "https://ctmuacjdmpfqfwwlshco.supabase.co";
-const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN0bXVhY2pkbXBmcWZ3d2xzaGNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzMzEyMDUsImV4cCI6MjExMzkwNzIwNX0.w601pndTn3ppzbYld7y0H_r6QjiKXeDIyVxBjccxI5Y";
+  <script>
+    const SUPABASE_URL = "https://ctmuacjdmpfqfwwlshco.supabase.co";
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN0bXVhY2pkbXBmcWZ3d2xzaGNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzMzEyMDUsImV4cCI6MjExMzkwNzIwNX0.w601pndTn3ppzbYld7y0H_r6QjiKXeDIyVxBjccxI5Y";
 
-const ("msg");
-const listaEl = $`("lista");
-let diasFiltro = 30;
-let escaneando = false;
+    const $ = id => document.getElementById(id);
+    const msgEl = $("msg");
+    const listaEl = $("lista");
+    let diasFiltro = 30;
+    let escaneando = false;
 
-listaEl.textContent = "Conectando...";
+    listaEl.textContent = "Conectando...";
 
-function setMsg(text, isError = false) {
-msgEl.style.color = isError ? "#fca5a5" : "#86efac";
-msgEl.textContent = text;
-}
+    function setMsg(text, isError = false) {
+      msgEl.style.color = isError ? "#fca5a5" : "#86efac";
+      msgEl.textContent = text;
+    }
 
-// Todas las llamadas a Supabase: con límite de 10 s y errores legibles
-async function api(ruta, opciones = {}, prefer = "return=representation") {
-const control = new AbortController();
-const limite = setTimeout(() => control.abort(), 10000);
-try {
-const res = await fetch(``${SUPABASE_URL}/rest/v1/latex
-{ruta}`, { ...opciones, signal: control.signal, headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer 
+    // Todas las llamadas a Supabase: con límite de 10 s y errores legibles
+    async function api(ruta, opciones = {}, prefer = "return=representation") {
+      const control = new AbortController();
+      const limite = setTimeout(() => control.abort(), 10000);
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/${ruta}`, {
+          ...opciones,
+          signal: control.signal,
+          headers: {
+            "apikey": SUPABASE_KEY,
+            "Authorization": `Bearer ${SUPABASE_KEY}`,
+            "Content-Type": "application/json",
+            "Prefer": prefer
+          }
+        });
+        const texto = await res.text();
+        if (!res.ok) throw new Error(`${res.status}: ${texto}`);
+        return texto ? JSON.parse(texto) : [];
+      } catch (e) {
+        if (e.name === "AbortError") throw new Error("Supabase no respondió en 10 s. Revisa internet y que el proyecto no esté pausado.");
+        throw e;
+      } finally {
+        clearTimeout(limite);
+      }
+    }
 
-{SUPABASE_KEY}, "Content-Type": "application/json", "Prefer": prefer } }); const texto = await res.text(); if (!res.ok) throw new Error({texto}`);
-return texto ? JSON.parse(texto) : [];
-} catch (e) {
-if (e.name === "AbortError") throw new Error("Supabase no respondió en 10 s. Revisa internet y que el proyecto no esté pausado.");
-throw e;
-} finally {
-clearTimeout(limite);
-}
-}
+    // Evita que un nombre con símbolos rompa la página
+    function limpiar(valor) {
+      const d = document.createElement("div");
+      d.textContent = valor ?? "";
+      return d.innerHTML;
+    }
 
-// Evita que un nombre con símbolos rompa la página
-function limpiar(valor) {
-const d = document.createElement("div");
-d.textContent = valor ?? "";
-return d.innerHTML;
-}
+    async function guardarLote() {
+      const codigo = $("codigo").value.trim();
+      const nombre = $("nombre").value.trim();
+      const categoria = $("categoria").value;
+      const pasillo = $("pasillo").value.trim();
+      const fecha = $("fecha").value;
 
-async function guardarLote() {
-const codigo = ("nombre").value.trim();
-const categoria = ("pasillo").value.trim();
-const fecha = $`("fecha").value;
+      if (!codigo || !pasillo || !fecha) {
+        return setMsg("Completa código, pasillo y fecha.", true);
+      }
 
-if (!codigo || !pasillo || !fecha) {
-return setMsg("Completa código, pasillo y fecha.", true);
-}
+      const btn = $("btnGuardar");
+      btn.disabled = true;
+      setMsg("Guardando...");
+      try {
+        // Sin nombre escrito, no se sobrescribe un producto que ya existe
+        const modo = nombre ? "merge-duplicates" : "ignore-duplicates";
+        await api("productos?on_conflict=codigo_barras", {
+          method: "POST",
+          body: JSON.stringify([{ codigo_barras: codigo, nombre: nombre || `Producto ${codigo}`, categoria }])
+        }, `resolution=${modo},return=representation`);
 
-const btn = $("btnGuardar"); btn.disabled = true; setMsg("Guardando..."); try { // Sin nombre escrito, no se sobrescribe un producto que ya existe const modo = nombre ? "merge-duplicates" : "ignore-duplicates"; await api("productos?on_conflict=codigo_barras", { method: "POST", body: JSON.stringify([{ codigo_barras: codigo, nombre: nombre ||Producto latex
-{codigo}`, categoria }]) }, `resolution=
+        await api("lotes", {
+          method: "POST",
+          body: JSON.stringify([{ codigo_barras: codigo, pasillo, fecha_vencimiento: fecha, estado: "activo" }])
+        });
 
-{modo},return=representation`);
+        setMsg("Lote guardado correctamente.");
+        $("codigo").value = "";
+        $("nombre").value = "";
+        $("fecha").value = "";
+        cargarLotes();
+      } catch (e) {
+        setMsg("Error al guardar: " + e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
 
-await api("lotes", {
-method: "POST",
-body: JSON.stringify([{ codigo_barras: codigo, pasillo, fecha_vencimiento: fecha, estado: "activo" }])
-});
+    async function marcarRetirado(id) {
+      try {
+        await api(`lotes?id=eq.${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ estado: "retirado" })
+        });
+        cargarLotes();
+      } catch (e) {
+        setMsg("Error al retirar: " + e.message, true);
+      }
+    }
 
-setMsg("Lote guardado correctamente.");
-("nombre").value = "";
-$`("fecha").value = "";
-cargarLotes();
-} catch (e) {
-setMsg("Error al guardar: " + e.message, true);
-} finally {
-btn.disabled = false;
-}
-}
+    async function cargarLotes() {
+      try {
+        const data = await api("lotes?estado=eq.activo&select=*,productos(nombre,categoria)&order=fecha_vencimiento.asc");
+        const hoy = new Date();
+        hoy.setHours(0, 0, 0, 0);
 
-async function marcarRetirado(id) {
-try {
-await api(lotes?id=eq.${encodeURIComponent(id)}`, {
-method: "PATCH",
-body: JSON.stringify({ estado: "retirado" })
-});
-cargarLotes();
-} catch (e) {
-setMsg("Error al retirar: " + e.message, true);
-}
-}
+        const filtrados = data
+          .map(item => ({
+            ...item,
+            dias: Math.round((new Date(item.fecha_vencimiento + "T00:00:00") - hoy) / 86400000)
+          }))
+          .filter(item => item.dias <= diasFiltro);
 
-async function cargarLotes() {
-try {
-const data = await api("lotes?estado=eq.activo&select=*,productos(nombre,categoria)&order=fecha_vencimiento.asc");
-const hoy = new Date();
-hoy.setHours(0, 0, 0, 0);
+        if (!filtrados.length) {
+          listaEl.textContent = `Sin lotes activos en los próximos ${diasFiltro} días.`;
+          return;
+        }
 
-const filtrados = data
-.map(item => ({
-...item,
-dias: Math.round((new Date(item.fecha_vencimiento + "T00:00:00") - hoy) / 86400000)
-}))
-.filter(item => item.dias <= diasFiltro);
+        listaEl.innerHTML = filtrados.map(item => `
+          <div class="lote">
+            <div>
+              <div><strong>${limpiar(item.productos?.nombre || item.codigo_barras)}</strong></div>
+              <div class="info">${limpiar(item.pasillo)} · Vence: ${limpiar(item.fecha_vencimiento)}</div>
+              <span class="badge">${item.dias < 0 ? "Vencido" : item.dias === 0 ? "Vence hoy" : `Faltan ${item.dias} día(s)`}</span>
+            </div>
+            <button type="button" class="warn" data-id="${limpiar(String(item.id))}">Retirado</button>
+          </div>
+        `).join("");
+      } catch (e) {
+        listaEl.textContent = "Error al cargar: " + e.message;
+      }
+    }
 
-if (!filtrados.length) {
-listaEl.textContent = Sin lotes activos en los próximos ${diasFiltro} días.`;
-return;
-}
+    async function escanear() {
+      if (escaneando) return;
+      if (!("BarcodeDetector" in window) || !navigator.mediaDevices) {
+        return setMsg("No se puede escanear aquí (requiere HTTPS y un navegador compatible). Escribe el código.", true);
+      }
+      escaneando = true;
+      const video = $("video");
+      let stream;
+      const cerrar = () => {
+        stream?.getTracks().forEach(t => t.stop());
+        video.style.display = "none";
+        escaneando = false;
+      };
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        video.srcObject = stream;
+        video.style.display = "block";
+        await video.play();
 
-listaEl.innerHTML = filtrados.map(item => &lt;div class="lote"&gt; &lt;div&gt; &lt;div&gt;&lt;strong&gt;${limpiar(item.productos?.nombre || item.codigo_barras)}</strong></div>
-<div class="info">{limpiar(item.fecha_vencimiento)}</div>
-<span class="badge">latex
-{item.dias &lt; 0 ? "Vencido" : item.dias === 0 ? "Vence hoy" : `Faltan 
+        const detector = new BarcodeDetector({ formats: ["ean_13", "ean_8", "code_128", "upc_a", "upc_e"] });
+        const buscar = async () => {
+          try {
+            const codes = await detector.detect(video);
+            if (codes.length) {
+              $("codigo").value = codes[0].rawValue;
+              setMsg("Código detectado: " + codes[0].rawValue);
+              return cerrar();
+            }
+            setTimeout(buscar, 500);
+          } catch (e) {
+            cerrar();
+            setMsg("Error al escanear: " + e.message, true);
+          }
+        };
+        buscar();
+      } catch (e) {
+        cerrar();
+        setMsg("No se pudo abrir la cámara: " + e.message, true);
+      }
+    }
 
-{item.dias} día(s)}&lt;/span&gt; &lt;/div&gt; &lt;button type="button" class="warn" data-id="${limpiar(String(item.id))}">Retirado</button>
-</div>
-`).join("");
-} catch (e) {
-listaEl.textContent = "Error al cargar: " + e.message;
-}
-}
+    $("btnGuardar").addEventListener("click", guardarLote);
+    $("btnCam").addEventListener("click", escanear);
+    listaEl.addEventListener("click", ev => {
+      const id = ev.target.dataset.id;
+      if (id) marcarRetirado(id);
+    });
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        diasFiltro = Number(btn.dataset.dias);
+        cargarLotes();
+      });
+    });
 
-async function escanear() {
-if (escaneando) return;
-if (!("BarcodeDetector" in window) || !navigator.mediaDevices) {
-return setMsg("No se puede escanear aquí (requiere HTTPS y un navegador compatible). Escribe el código.", true);
-}
-escaneando = true;
-const video = `$("video");
-let stream;
-const cerrar = () => {
-stream?.getTracks().forEach(t => t.stop());
-video.style.display = "none";
-escaneando = false;
-};
-try {
-stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-video.srcObject = stream;
-video.style.display = "block";
-await video.play();
-
-const detector = new BarcodeDetector({ formats: ["ean_13", "ean_8", "code_128", "upc_a", "upc_e"] });
-const buscar = async () => {
-try {
-const codes = await detector.detect(video);
-if (codes.length) {
-$`("codigo").value = codes[0].rawValue;
-setMsg("Código detectado: " + codes[0].rawValue);
-return cerrar();
-}
-setTimeout(buscar, 500);
-} catch (e) {
-cerrar();
-setMsg("Error al escanear: " + e.message, true);
-}
-};
-buscar();
-} catch (e) {
-cerrar();
-setMsg("No se pudo abrir la cámara: " + e.message, true);
-}
-}
-
-$("btnGuardar").addEventListener("click", guardarLote);
-$("btnCam").addEventListener("click", escanear);
-listaEl.addEventListener("click", ev => {
-const id = ev.target.dataset.id;
-if (id) marcarRetirado(id);
-});
-document.querySelectorAll(".filter-btn").forEach(btn => {
-btn.addEventListener("click", () => {
-document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
-btn.classList.add("active");
-diasFiltro = Number(btn.dataset.dias);
-cargarLotes();
-});
-});
-
-cargarLotes();
-</script>
+    cargarLotes();
+  </script>
 </body>
 </html>
