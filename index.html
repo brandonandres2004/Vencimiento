@@ -213,6 +213,9 @@ button{background:#183561}
 </div>
 <p class="pista">Desliza un producto hacia la izquierda para retirarlo</p>
 <div id="lista">El JavaScript no se está ejecutando.</div>
+<h2>Mi control de retirados</h2>
+<p class="pista">Solo tú ves esta lista</p>
+<div id="historial"></div>
 </main>
 <main class="card" id="vistaGeneral" hidden>
 <h2>Visión general</h2>
@@ -386,7 +389,18 @@ button{background:#183561}
       }
     }
 
+    async function cargarHistorial() {
+      const caja = $("historial");
+      try {
+        const data = await api("lotes?estado=eq.retirado&select=*,productos(nombre)&order=retirado_en.desc.nullslast&limit=100");
+        caja.innerHTML = data.map(l => `<div class="lote" data-fijo><strong>${limpiar(l.productos?.nombre || l.codigo_barras)}</strong><br><small>${limpiar(l.pasillo)} · venció/vence ${limpiar(l.fecha_vencimiento.split("-").reverse().join("/"))}<br>Retirado${l.retirado_en ? " el " + new Date(l.retirado_en).toLocaleString("es-CL") : ""}${l.retirado_por ? " por " + limpiar(l.retirado_por) : ""}</small></div>`).join("") || '<p class="pista">Aún no has retirado productos.</p>';
+      } catch (e) {
+        caja.textContent = "Error al cargar: " + e.message;
+      }
+    }
+
     async function cargarLotes() {
+      cargarHistorial();
       try {
         const data = await api("lotes?estado=eq.activo&select=*,productos(nombre,categoria)&order=fecha_vencimiento.asc");
         const hoy = new Date();
