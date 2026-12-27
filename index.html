@@ -464,21 +464,32 @@ button{background:#183561}
         if (cerrada) return stream.getTracks().forEach(t => t.stop());
         video.srcObject = stream;
         video.style.display = "block";
+        setMsg("Pon las barras al centro de la imagen");
         await video.play();
 
-        const detector = new BarcodeDetector({ formats: ["ean_13", "ean_8", "code_128", "upc_a", "upc_e"] });
+        const detector = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] });
+        let anterior = "";
         const buscar = async () => {
           if (cerrada) return;
           try {
-            const codes = await detector.detect(video);
+            const vistos = await detector.detect(video);
             if (cerrada) return;
-            if (codes.length) {
+            // solo el código que está al centro, y leído igual dos veces seguidas
+            const codes = vistos.filter(c => {
+              const x = (c.boundingBox.x + c.boundingBox.width / 2) / video.videoWidth;
+              const y = (c.boundingBox.y + c.boundingBox.height / 2) / video.videoHeight;
+              return x > 0.2 && x < 0.8 && y > 0.3 && y < 0.7;
+            });
+            const leido = codes[0]?.rawValue || "";
+            const firme = leido && leido === anterior;
+            anterior = leido;
+            if (firme) {
               $("codigo").value = codes[0].rawValue;
               setMsg("Código detectado: " + codes[0].rawValue);
               buscarCodigo();
               return cerrar();
             }
-            setTimeout(buscar, 500);
+            setTimeout(buscar, 250);
           } catch (e) {
             if (cerrada) return;
             cerrar();
