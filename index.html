@@ -155,6 +155,7 @@ button{background:#183561}
 .anillo{box-shadow:none}
 .anillo>div{background:var(--panel)}
 </style>
+<style>.filters:has([data-dias]){grid-template-columns:repeat(5,1fr)}</style>
 </head>
 <body class="fuera">
 <header><svg class="sello" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 42 13v22L24 45 6 35V13Z"/><path d="m15 25 6 6 13-14"/></svg><p>Primero en vencer, primero en salir</p><h1>Control de Vencimientos</h1></header>
@@ -209,7 +210,7 @@ button{background:#183561}
 <h2>Próximos a vencer</h2>
 <input id="buscar" type="search" placeholder="Buscar producto o pasillo" aria-label="Buscar">
 <div class="filters">
-<button type="button" data-dias="30" class="filter-btn active">30d</button><button type="button" data-dias="7" class="filter-btn">7d</button><button type="button" data-dias="3" class="filter-btn">3d</button><button type="button" data-dias="1" class="filter-btn">1d</button>
+<button type="button" data-dias="99999" class="filter-btn active">Todos</button><button type="button" data-dias="30" class="filter-btn">30d</button><button type="button" data-dias="7" class="filter-btn">7d</button><button type="button" data-dias="3" class="filter-btn">3d</button><button type="button" data-dias="1" class="filter-btn">1d</button>
 </div>
 <p class="pista">Desliza un producto hacia la izquierda para retirarlo</p>
 <div id="lista">El JavaScript no se está ejecutando.</div>
@@ -259,7 +260,7 @@ button{background:#183561}
     const $ = id => document.getElementById(id);
     const msgEl = $("msg");
     const listaEl = $("lista");
-    let diasFiltro = 30;
+    let diasFiltro = 99999;
     let escaneando = false;
 
     listaEl.textContent = "Conectando...";
@@ -470,17 +471,26 @@ button{background:#183561}
           .filter(item => item.dias <= diasFiltro);
 
         if (!filtrados.length) {
-          listaEl.textContent = `Sin lotes activos en los próximos ${diasFiltro} días.`;
+          listaEl.textContent = diasFiltro > 999 ? "Sin lotes activos." : `Sin lotes activos en los próximos ${diasFiltro} días.`;
           return;
         }
 
-        porPasillo(listaEl, filtrados, item => item.pasillo, item => `
+        const productos = {};
+        filtrados.forEach(i => (productos[i.codigo_barras + "|" + nombrePasillo(i.pasillo)] ||= []).push(i));
+        // ya vienen ordenados por fecha: el primero de cada grupo es el más próximo
+        const tarjetas = Object.values(productos).map(g => ({ ...g[0], otras: g.slice(1), ids: g.map(x => x.id).join(",") }));
+
+        porPasillo(listaEl, tarjetas, item => item.pasillo, item => `
           <div class="lote ${item.dias <= 3 ? "rojo" : item.dias <= 7 ? "amarillo" : "verde"}">
             <div class="dias"><b>${Math.abs(item.dias)}</b>${item.dias < 0 ? "días vencido" : item.dias === 0 ? "vence hoy" : "días"}</div>
             <div><strong>${limpiar(item.productos?.nombre || item.codigo_barras)}</strong>
               <div class="info">${limpiar(item.pasillo)} · Vence ${limpiar(item.fecha_vencimiento.split("-").reverse().join("/"))}</div></div>
             <button type="button" class="warn" data-id="${limpiar(String(item.id))}">Marcar retirado</button>
             <span></span><button type="button" class="warn" data-compartir="${limpiar(String(item.id))}">Compartir en General</button>
+            <span></span><button type="button" class="warn" data-nueva>+ Otra fecha</button>
+            <div class="nueva" hidden style="grid-column:1/-1"><input type="date" style="color-scheme:dark"><button type="button" data-guardar="${limpiar(String(item.codigo_barras))}" data-pasillo="${limpiar(item.pasillo)}">Guardar fecha</button></div>
+            <span></span><button type="button" class="warn" data-mover="${limpiar(item.ids)}" data-actual="${limpiar(item.pasillo)}">Cambiar pasillo</button>
+            ${item.otras.length ? `<details class="mas" style="grid-column:1/-1"><summary style="cursor:pointer;color:var(--suave)">Otras fechas: ${item.otras.length}</summary>${item.otras.map(o => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><span>${limpiar(o.fecha_vencimiento.split("-").reverse().join("/"))}</span><button type="button" class="warn" data-id="${limpiar(String(o.id))}">Retirar</button></div>`).join("")}</details>` : ""}
           </div>
         `, item => ({ fecha: item.fecha_vencimiento, nombre: item.productos?.nombre || item.codigo_barras }));
         buscar();
@@ -556,9 +566,34 @@ button{background:#183561}
     document.addEventListener("visibilitychange", () => { if (document.hidden) cerrarCam(); });
     $("video").addEventListener("click", () => cerrarCam());
     document.querySelectorAll("[data-ir]").forEach(b => b.addEventListener("click", () => cerrarCam()));
+    async function editar(b) {
+      try {
+        if (b.hasAttribute("data-nueva")) {
+          const caja = b.closest(".lote").querySelector(".nueva");
+          caja.hidden = !caja.hidden;
+        } else if (b.dataset.guardar) {
+          const fecha = b.closest(".nueva").querySelector("input").value;
+          if (!fecha) return toast("Elige la fecha");
+          b.disabled = true;
+          await api("lotes", { method: "POST", body: JSON.stringify([{ codigo_barras: b.dataset.guardar, pasillo: b.dataset.pasillo, fecha_vencimiento: fecha, estado: "activo" }]) });
+          toast("Fecha agregada ✓");
+          cargarLotes();
+        } else if (b.dataset.mover) {
+          const nuevo = (prompt("¿A qué pasillo va?", b.dataset.actual) || "").trim();
+          if (!nuevo || nuevo === b.dataset.actual) return;
+          await api(`lotes?id=in.(${b.dataset.mover})`, { method: "PATCH", body: JSON.stringify({ pasillo: nuevo }) });
+          toast("Pasillo cambiado ✓");
+          cargarLotes();
+        }
+      } catch (e) {
+        b.disabled = false;
+        toast("No se pudo guardar: " + e.message);
+      }
+    }
     listaEl.addEventListener("click", ev => {
       const { id, compartir } = ev.target.dataset;
       if (id) marcarRetirado(id);
+      editar(ev.target);
       if (compartir) {
         ev.target.disabled = true;
         publicar(compartir, "").then(ok => {
@@ -768,10 +803,12 @@ button{background:#183561}
       $("salud").textContent = pct + "%";
       $("anillo").style.setProperty("--p", pct);
       $("frase").textContent = !data.length ? "Escanea tu primer producto." : urgentes ? `${urgentes} producto(s) piden atención.` : "Todo en orden por esta semana.";
-      $("urgentes").innerHTML = data.slice(0, 3).map((l, i) => `
-        <button type="button" class="urgente ${restan[i] <= 3 ? "rojo" : restan[i] <= 7 ? "amarillo" : "verde"}">
-          <b>${restan[i] < 0 ? "!" : restan[i]}</b>
-          <span><strong>${limpiar(l.productos?.nombre || l.codigo_barras)}</strong><small>${limpiar(l.pasillo)} · ${restan[i] < 0 ? "vencido" : restan[i] === 0 ? "vence hoy" : "quedan " + restan[i] + " días"}</small></span><i>›</i>
+      const vistos = new Set();
+      const primeros = data.map((l, i) => [l, restan[i]]).filter(([l]) => !vistos.has(l.codigo_barras) && vistos.add(l.codigo_barras)).slice(0, 3);
+      $("urgentes").innerHTML = primeros.map(([l, d]) => `
+        <button type="button" class="urgente ${d <= 3 ? "rojo" : d <= 7 ? "amarillo" : "verde"}">
+          <b>${d < 0 ? "!" : d}</b>
+          <span><strong>${limpiar(l.productos?.nombre || l.codigo_barras)}</strong><small>${limpiar(l.pasillo)} · ${d < 0 ? "vencido" : d === 0 ? "vence hoy" : "quedan " + d + " días"}</small></span><i>›</i>
         </button>`).join("") || '<p class="pista">Nada pendiente.</p>';
     }
     $("urgentes").addEventListener("click", ev => { if (ev.target.closest(".urgente")) ir("vistaAlertas"); });
