@@ -200,6 +200,8 @@ button{background:#183561}
 </div>
 <div class="paso" data-paso="3" hidden>
 <label for="fecha">Fecha de vencimiento</label><input id="fecha" type="date" style="color-scheme:dark">
+<button type="button" id="btnOtraFecha">+ Agregar otra fecha</button>
+<div id="listaFechas"></div>
 <div class="rapidas"><button type="button" data-mas="7">+1 sem</button><button type="button" data-mas="15">+15 días</button><button type="button" data-mas="30">+1 mes</button><button type="button" data-mas="90">+3 meses</button></div>
 <button type="button" id="btnGuardar">Guardar lote</button>
 <button type="button" class="atras" data-ir="2">Volver</button>
@@ -353,8 +355,9 @@ button{background:#183561}
       const categoria = $("categoria").value;
       const pasillo = $("pasillo").value.trim();
       const fecha = $("fecha").value;
+      const fechas = [...new Set([...otrasFechas, fecha].filter(Boolean))];
 
-      if (!codigo || !pasillo || !fecha) {
+      if (!codigo || !pasillo || !fechas.length) {
         return setMsg("Completa código, pasillo y fecha.", true);
       }
 
@@ -371,12 +374,14 @@ button{background:#183561}
 
         await api("lotes", {
           method: "POST",
-          body: JSON.stringify([{ codigo_barras: codigo, pasillo, fecha_vencimiento: fecha, estado: "activo" }])
+          body: JSON.stringify(fechas.map(f => ({ codigo_barras: codigo, pasillo, fecha_vencimiento: f, estado: "activo" })))
         });
 
         setMsg("");
         $("fechas").innerHTML = "";
-        toast("Lote guardado ✓");
+        toast(fechas.length > 1 ? `${fechas.length} fechas guardadas ✓` : "Lote guardado ✓");
+        otrasFechas = [];
+        pintarFechas();
         irPaso(1);
         $("codigo").value = "";
         $("nombre").value = "";
@@ -436,6 +441,26 @@ button{background:#183561}
       const sig = i >= 0 ? partes[i + 1] || "" : "";
       return sig.startsWith("Vence ") ? "" : sig;
     };
+
+    let otrasFechas = [];
+    function pintarFechas() {
+      $("listaFechas").innerHTML = otrasFechas.map(f => `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span>📅 ${limpiar(f.split("-").reverse().join("/"))}</span><button type="button" class="warn" data-quitar="${limpiar(f)}">Quitar</button></div>`).join("");
+    }
+    $("btnOtraFecha").addEventListener("click", () => {
+      const f = $("fecha").value;
+      if (!f) return toast("Elige una fecha primero");
+      if (!otrasFechas.includes(f)) otrasFechas.push(f);
+      $("fecha").value = "";
+      pintarFechas();
+    });
+    $("listaFechas").addEventListener("click", ev => {
+      const f = ev.target.dataset.quitar;
+      if (!f) return;
+      otrasFechas = otrasFechas.filter(x => x !== f);
+      pintarFechas();
+    });
+    // otro código es otro producto: la lista empieza de nuevo
+    $("codigo").addEventListener("change", () => { otrasFechas = []; pintarFechas(); });
 
     async function cargarHistorial() {
       const caja = $("historial");
@@ -541,6 +566,8 @@ button{background:#183561}
             const firme = leido && leido === anterior;
             anterior = leido;
             if (firme) {
+              otrasFechas = [];
+              pintarFechas();
               $("codigo").value = codes[0].rawValue;
               setMsg("Código detectado: " + codes[0].rawValue);
               buscarCodigo();
