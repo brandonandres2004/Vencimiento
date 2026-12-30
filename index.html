@@ -515,7 +515,7 @@ button{background:#183561}
             <span></span><button type="button" class="warn" data-nueva>+ Otra fecha</button>
             <div class="nueva" hidden style="grid-column:1/-1"><input type="date" style="color-scheme:dark"><button type="button" data-guardar="${limpiar(String(item.codigo_barras))}" data-pasillo="${limpiar(item.pasillo)}">Guardar fecha</button></div>
             <span></span><button type="button" class="warn" data-mover="${limpiar(item.ids)}" data-actual="${limpiar(item.pasillo)}">Cambiar pasillo</button>
-            ${item.otras.length ? `<details class="mas" style="grid-column:1/-1"><summary style="cursor:pointer;color:var(--suave)">Otras fechas: ${item.otras.length}</summary>${item.otras.map(o => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><span>${limpiar(o.fecha_vencimiento.split("-").reverse().join("/"))}</span><button type="button" class="warn" data-id="${limpiar(String(o.id))}">Retirar</button></div>`).join("")}</details>` : ""}
+            ${`<details class="mas" style="grid-column:1/-1"><summary style="cursor:pointer;list-style:none;text-align:center;padding:12px;border:1px solid var(--oro);border-radius:12px;color:var(--oro);font-weight:700">Ver todas las fechas (${item.otras.length + 1})</summary>${[item, ...item.otras].map(o => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><span>${limpiar(o.fecha_vencimiento.split("-").reverse().join("/"))}</span><button type="button" class="warn" data-id="${limpiar(String(o.id))}">Retirar</button></div>`).join("")}</details>`}
           </div>
         `, item => ({ fecha: item.fecha_vencimiento, nombre: item.productos?.nombre || item.codigo_barras }));
         buscar();
