@@ -156,6 +156,7 @@ button{background:#183561}
 .anillo>div{background:var(--panel)}
 </style>
 <style>.filters:has([data-dias]){grid-template-columns:repeat(5,1fr)}</style>
+<!-- version 10 -->
 </head>
 <body class="fuera">
 <header><svg class="sello" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 42 13v22L24 45 6 35V13Z"/><path d="m15 25 6 6 13-14"/></svg><p>Primero en vencer, primero en salir</p><h1>Control de Vencimientos</h1></header>
@@ -241,6 +242,7 @@ button{background:#183561}
 <label for="apodo">Apodo</label><input id="apodo" maxlength="20" autocomplete="off" placeholder="Ej: ElReponedor">
 <button type="button" id="btnNombre">Guardar</button>
 <div class="msg" id="msgApodo"></div>
+<p class="pista">Versión 11</p>
 <button type="button" id="btnTodos">Todos los productos</button>
 <button type="button" id="btnNombres">Editar nombre del producto</button>
 <button type="button" id="btnReporte">Reporte por pasillo</button>
@@ -636,6 +638,7 @@ button{background:#183561}
             <span></span><button type="button" class="warn" data-nueva>+ Otra fecha</button>
             <div class="nueva" hidden style="grid-column:1/-1"><input type="date" style="color-scheme:dark"><button type="button" data-guardar="${limpiar(String(item.codigo_barras))}" data-pasillo="${limpiar(item.pasillo)}">Guardar fecha</button></div>
             <span></span><button type="button" class="warn" data-mover="${limpiar(item.ids)}" data-actual="${limpiar(item.pasillo)}">Cambiar pasillo</button>
+            <span></span><button type="button" class="warn" data-quitarprod="${limpiar(item.ids)}">Quitar este producto</button>
             ${`<details class="mas" style="grid-column:1/-1"><summary style="cursor:pointer;list-style:none;text-align:center;padding:12px;border:1px solid var(--oro);border-radius:12px;color:var(--oro);font-weight:700">Ver todas las fechas (${item.otras.length + 1})</summary>${[item, ...item.otras].map(o => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><span>${limpiar(o.fecha_vencimiento.split("-").reverse().join("/"))}</span><button type="button" class="warn" data-id="${limpiar(String(o.id))}">Retirar</button><button type="button" class="warn" data-borrar="${limpiar(String(o.id))}">Eliminar</button></div>`).join("")}</details>`}
           </div>
         `, item => ({ fecha: item.fecha_vencimiento, nombre: item.productos?.nombre || item.codigo_barras }));
@@ -742,6 +745,7 @@ button{background:#183561}
       const { id, compartir } = ev.target.dataset;
       if (id) marcarRetirado(id);
       editar(ev.target);
+      if (ev.target.dataset.quitarprod) eliminar(ev.target.dataset.quitarprod, "¿Quitar este producto y todas sus fechas? No quedarán en el reporte.");
       if (ev.target.dataset.borrar) eliminar(ev.target.dataset.borrar, "¿Eliminar esta fecha? No quedará en el reporte.");
       if (compartir) {
         ev.target.disabled = true;
@@ -1058,12 +1062,38 @@ button{background:#183561}
         } catch (e) {
           if (!e.message.startsWith("409")) throw e;
         }
-        btn.textContent = "Avisos activados ✓";
+        pintarAvisos(true);
       } catch (e) {
         btn.textContent = "No se activaron: " + e.message;
       }
     }
-    $("btnAvisos").addEventListener("click", activarAvisos);
+    function pintarAvisos(activos) {
+      const btn = $("btnAvisos");
+      btn.dataset.activos = activos ? "si" : "";
+      btn.textContent = activos ? "Avisos activados ✓ (toca para desactivar)" : "Activar avisos en este celular";
+    }
+    // al abrir, se pregunta al celular si ya estaba activado
+    async function revisarAvisos() {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager.getSubscription();
+        const activos = !!sub && Notification.permission === "granted";
+        pintarAvisos(activos);
+        if (activos) await api("push_subs", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint, datos: sub }) }, "return=minimal");
+      } catch (e) { /* 409: ya estaba guardado */ }
+    }
+    $("btnAvisos").addEventListener("click", async () => {
+      if (!$("btnAvisos").dataset.activos) return activarAvisos();
+      if (!confirm("¿Desactivar los avisos en este celular?")) return;
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager.getSubscription();
+        await sub?.unsubscribe();
+        pintarAvisos(false);
+      } catch (e) {
+        toast("No se pudo desactivar: " + e.message);
+      }
+    });
 
     $("login").addEventListener("submit", async ev => {
       ev.preventDefault();
@@ -1074,6 +1104,7 @@ button{background:#183561}
         aviso.textContent = "";
         $("clave").value = "";
         cargarPerfil();
+        revisarAvisos();
       } catch (e) {
         aviso.textContent = "No se pudo entrar: " + e.message;
       }
@@ -1103,6 +1134,7 @@ button{background:#183561}
         aviso.textContent = "";
         $("clave").value = "";
         cargarPerfil();
+        revisarAvisos();
       } catch (e) {
         aviso.textContent = "No se pudo crear: " + e.message;
       }
@@ -1119,7 +1151,7 @@ button{background:#183561}
     });
 
     guardarSesion(sesion);
-    if (sesion) { cargarLotes(); cargarPerfil(); }
+    if (sesion) { cargarLotes(); cargarPerfil(); revisarAvisos(); }
   </script>
 </body>
 </html>
