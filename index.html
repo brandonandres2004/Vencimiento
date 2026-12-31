@@ -242,7 +242,7 @@ button{background:#183561}
 <label for="apodo">Apodo</label><input id="apodo" maxlength="20" autocomplete="off" placeholder="Ej: ElReponedor">
 <button type="button" id="btnNombre">Guardar</button>
 <div class="msg" id="msgApodo"></div>
-<p class="pista">Versión 11</p>
+<p class="pista">Versión 12</p>
 <button type="button" id="btnTodos">Todos los productos</button>
 <button type="button" id="btnNombres">Editar nombre del producto</button>
 <button type="button" id="btnReporte">Reporte por pasillo</button>
@@ -666,7 +666,8 @@ button{background:#183561}
         escaneando = false;
       };
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } });
+        stream.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
         if (cerrada) return stream.getTracks().forEach(t => t.stop());
         video.srcObject = stream;
         video.style.display = "block";
@@ -684,7 +685,7 @@ button{background:#183561}
             const codes = vistos.filter(c => {
               const x = (c.boundingBox.x + c.boundingBox.width / 2) / video.videoWidth;
               const y = (c.boundingBox.y + c.boundingBox.height / 2) / video.videoHeight;
-              return x > 0.2 && x < 0.8 && y > 0.3 && y < 0.7;
+              return x > 0.1 && x < 0.9 && y > 0.15 && y < 0.85;
             });
             const leido = codes[0]?.rawValue || "";
             const firme = leido && leido === anterior;
